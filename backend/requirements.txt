@@ -1,0 +1,9 @@
+fastapi>=0.115.0
+uvicorn>=0.32.0
+pydantic>=2.10.0
+sqlalchemy>=2.0.36
+opencv-python-headless>=4.10.0
+pillow>=11.0.0
+numpy>=2.1.0
+httpx>=0.28.0
+pytest>=8.3.0

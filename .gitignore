@@ -1,0 +1,100 @@
+# =============================================================================
+# Environment & Secrets
+# =============================================================================
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+client_secret*.json
+
+# =============================================================================
+# Generated Data, Databases, SFT Splits & Evaluation Results
+# =============================================================================
+/data/
+exports/
+results/
+outputs/
+checkpoints/
+lora_output*/
+wandb/
+runs/
+*.sqlite
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+
+# =============================================================================
+# Model Weights & Raw Media / Sensor Captures
+# =============================================================================
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.gguf
+*.onnx
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.webm
+*.m4v
+*.bag
+*.mcap
+*.h5
+*.hdf5
+*.npz
+*.npy
+*.parquet
+
+# =============================================================================
+# Python / Backend
+# =============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.venv/
+venv/
+env/
+ENV/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+*.egg-info/
+.eggs/
+build/
+
+# =============================================================================
+# Node / Frontend (Vite + TypeScript)
+# =============================================================================
+node_modules/
+dist/
+dist-ssr/
+*.tsbuildinfo
+.vite/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# =============================================================================
+# Logs, OS, OneDrive & Editor Artifacts
+# =============================================================================
+*.log
+logs/
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo

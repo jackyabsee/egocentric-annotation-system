@@ -1,0 +1,243 @@
+import type {
+  AnnotationRunPayload,
+  BenchmarkSuiteReport,
+  ClipRecord,
+  LabelMatchMode,
+  SceneGeneralizationReport,
+  SegmentEditPayload,
+  TactileStreamRecord,
+} from '../types/annotation-schema';
+
+const API_BASE_PREFIX = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(
+  /\/+$/,
+  ''
+) ?? '';
+
+const TRS_PUBLIC_DEMO_ORIGIN = 'https://data-demo.theroboticsstack.com';
+
+/**
+ * Extract structured detail string from FastAPI HTTP error responses.
+ * @param response Failed fetch Response object
+ * @returns Human-readable English error message
+ */
+async function parseErrorDetail(response: Response): Promise<string> {
+  try {
+    const payload = (await response.json()) as { detail?: unknown };
+    if (typeof payload.detail === 'string') {
+      return payload.detail;
+    }
+  } catch {
+    // NOTE: Fallback to HTTP status text when server emits non-JSON error body.
+  }
+  return `Request failed with status ${response.status} (${response.statusText || 'Error'})`;
+}
+
+/**
+ * Fetch all ingested video clips and their side-by-side annotation runs.
+ * @returns Array of ClipRecord objects
+ */
+export async function fetchAllClips(): Promise<ClipRecord[]> {
+  const response = await fetch(`${API_BASE_PREFIX}/api/clips`);
+  if (!response.ok) {
+    throw new Error(await parseErrorDetail(response));
+  }
+  return (await response.json()) as ClipRecord[];
+}
+
+/**
+ * Apply a validated HITL segment edit (with coupled subtask boundaries) on the server.
+ * @param clipId Parent video clip identifier
+ * @param runId Target annotation run identifier
+ * @param segmentId Subtask or action segment identifier
+ * @param patch Updated label, timing, review status, and reviewer note
+ * @returns Updated AnnotationRunPayload after 6-rule validation
+ */
+export async function patchRunSegment(
+  clipId: string,
+  runId: string,
+  segmentId: string,
+  patch: SegmentEditPayload
+): Promise<AnnotationRunPayload> {
+  const response = await fetch(
+    `${API_BASE_PREFIX}/api/clips/${encodeURIComponent(clipId)}/runs/${encodeURIComponent(
+      runId
+    )}/segments/${encodeURIComponent(segmentId)}`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    }
+  );
+  if (!response.ok) {
+    throw new Error(await parseErrorDetail(response));
+  }
+  return (await response.json()) as AnnotationRunPayload;
+}
+
+/**
+ * Promote a specific annotation run to serve as the clip's sole Ground Truth reference.
+ * @param clipId Parent video clip identifier
+ * @param runId Annotation run identifier to mark as Ground Truth
+ * @returns Updated AnnotationRunPayload with is_ground_truth=true
+ */
+export async function promoteRunToGroundTruth(
+  clipId: string,
+  runId: string
+): Promise<AnnotationRunPayload> {
+  const response = await fetch(
+    `${API_BASE_PREFIX}/api/clips/${encodeURIComponent(clipId)}/runs/${encodeURIComponent(
+      runId
+    )}/ground-truth`,
+    { method: 'POST' }
+  );
+  if (!response.ok) {
+    throw new Error(await parseErrorDetail(response));
+  }
+  return (await response.json()) as AnnotationRunPayload;
+}
+
+/**
+ * Resolve HTML5 video playback URL for either remote CDN streams or local MP4 files.
+ * @param clip Target ClipRecord
+ * @returns Streamable video URL supporting HTTP byte-range seeking
+ */
+export function resolveClipVideoUrl(clip: ClipRecord): string {
+  if (clip.source.startsWith('http://') || clip.source.startsWith('https://')) {
+    return clip.source;
+  }
+  return `${API_BASE_PREFIX}/api/clips/${encodeURIComponent(clip.id)}/video`;
+}
+
+/**
+ * Resolve evidence frame or Contact-Sheet relative image path to a browser URL.
+ * @param imagePath Relative asset path stored in evidence_frames or contact_sheets
+ * @returns Resolvable image URL
+ */
+export function resolveEvidenceAssetUrl(imagePath: string): string {
+  if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
+    return imagePath;
+  }
+  if (imagePath.startsWith('evidence/')) {
+    return `${TRS_PUBLIC_DEMO_ORIGIN}/${imagePath}`;
+  }
+  return `${API_BASE_PREFIX}/static/${imagePath.replace(/^\/+/, '')}`;
+}
+
+/**
+ * Build direct download URL for lossless ego-atlas v0.3.0 JSON export.
+ * @param clipId Parent clip ID
+ * @param runId Target annotation run ID
+ * @returns Download endpoint URL
+ */
+export function buildExportJsonUrl(clipId: string, runId: string): string {
+  return `${API_BASE_PREFIX}/api/clips/${encodeURIComponent(clipId)}/runs/${encodeURIComponent(
+    runId
+  )}/export/json`;
+}
+
+/**
+ * Build direct download URL for 10-column TRS CSV export.
+ * @param clipId Parent clip ID
+ * @param runId Target annotation run ID
+ * @returns Download endpoint URL
+ */
+export function buildExportCsvUrl(clipId: string, runId: string): string {
+  return `${API_BASE_PREFIX}/api/clips/${encodeURIComponent(clipId)}/runs/${encodeURIComponent(
+    runId
+  )}/export/csv`;
+}
+
+/**
+ * Fetch all persisted BenchmarkSuiteReport records generated by cli/benchmark.py.
+ * @returns Ordered list of saved BenchmarkSuiteReport objects
+ */
+export async function fetchSavedBenchmarkSuites(): Promise<BenchmarkSuiteReport[]> {
+  const response = await fetch(`${API_BASE_PREFIX}/api/benchmarks`);
+  if (!response.ok) {
+    throw new Error(await parseErrorDetail(response));
+  }
+  return (await response.json()) as BenchmarkSuiteReport[];
+}
+
+/**
+ * Compute live pairwise segmentation metrics for all runs under a specific clip.
+ * @param clipId Target video clip ID
+ * @param matchMode Semantic matching criterion
+ * @param referenceRunId Optional reference run ID override
+ * @returns Computed BenchmarkSuiteReport
+ */
+export async function fetchLiveClipBenchmark(
+  clipId: string,
+  matchMode: LabelMatchMode,
+  referenceRunId?: string
+): Promise<BenchmarkSuiteReport> {
+  const params = new URLSearchParams({ match_mode: matchMode });
+  if (referenceRunId) {
+    params.set('reference_run_id', referenceRunId);
+  }
+  const response = await fetch(
+    `${API_BASE_PREFIX}/api/benchmarks/live/${encodeURIComponent(clipId)}?${params.toString()}`
+  );
+  if (!response.ok) {
+    throw new Error(await parseErrorDetail(response));
+  }
+  return (await response.json()) as BenchmarkSuiteReport;
+}
+
+/**
+ * Fetch cross-scene robustness metrics across unstructured household/tabletop scenes.
+ * @param clipId Target video clip ID
+ * @param matchMode Semantic matching criterion
+ * @param referenceRunId Optional reference run ID override
+ * @returns SceneGeneralizationReport
+ */
+export async function fetchSceneGeneralizationReport(
+  clipId: string,
+  matchMode: LabelMatchMode,
+  referenceRunId?: string
+): Promise<SceneGeneralizationReport> {
+  const params = new URLSearchParams({ match_mode: matchMode });
+  if (referenceRunId) {
+    params.set('reference_run_id', referenceRunId);
+  }
+  const response = await fetch(
+    `${API_BASE_PREFIX}/api/benchmarks/scene-generalization/${encodeURIComponent(
+      clipId
+    )}?${params.toString()}`
+  );
+  if (!response.ok) {
+    throw new Error(await parseErrorDetail(response));
+  }
+  return (await response.json()) as SceneGeneralizationReport;
+}
+
+/**
+ * Build CSV download URL for a persisted benchmark suite report.
+ * @param suiteId Persisted BenchmarkSuiteReport ID
+ * @returns Download endpoint URL
+ */
+export function buildBenchmarkSuiteCsvUrl(suiteId: string): string {
+  return `${API_BASE_PREFIX}/api/benchmarks/${encodeURIComponent(suiteId)}/export/csv`;
+}
+
+/**
+ * Fetch the synchronized 2x11 tactile glove stream for a clip, or null if none is attached.
+ * @param clipId Target video clip ID
+ * @param maxSamples Maximum downsampled waveform frames for interactive rendering
+ * @returns TactileStreamRecord or null when HTTP 404 is returned
+ */
+export async function fetchClipTactileStream(
+  clipId: string,
+  maxSamples = 600
+): Promise<TactileStreamRecord | null> {
+  const response = await fetch(
+    `${API_BASE_PREFIX}/api/tactile/${encodeURIComponent(clipId)}?max_samples=${maxSamples}`
+  );
+  if (response.status === 404) {
+    return null;
+  }
+  if (!response.ok) {
+    throw new Error(await parseErrorDetail(response));
+  }
+  return (await response.json()) as TactileStreamRecord;
+}
