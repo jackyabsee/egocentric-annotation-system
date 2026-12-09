@@ -184,6 +184,161 @@ export function findNearestEvidenceFrame(
     : nextCandidate;
 }
 
+export interface ObjectsLaneItem {
+  id: string;
+  start_s: number;
+  end_s: number;
+  label: string;
+  objectIds: string[];
+  targetSegment: SegmentSpan;
+}
+
+/**
+ * Format integer/tick seconds into compact M:SS notation matching CyberAtlas ruler ticks (e.g., "0:00", "0:05", "1:15").
+ * @param seconds Presentation timestamp in seconds
+ * @returns Compact M:SS string
+ */
+export function formatRulerTick(seconds: number): string {
+  const clamped = Number.isFinite(seconds) ? Math.max(0, Math.round(seconds)) : 0;
+  const wholeMinutes = Math.floor(clamped / 60);
+  const remainderSeconds = String(clamped % 60).padStart(2, '0');
+  return `${wholeMinutes}:${remainderSeconds}`;
+}
+
+/**
+ * Extract canonical short code with prefix from a segment ID (e.g., "S1.a12" -> "a12", "S1.s01" -> "s01").
+ * @param segmentId Canonical segment identifier
+ * @returns Prefixed segment code
+ */
+export function extractPrefixedSegmentCode(segmentId: string): string {
+  return segmentId.split('.').pop() ?? segmentId;
+}
+
+/**
+ * Clean clip-scoped object IDs into human-readable short names (e.g., "S1.seasoning_flask" -> "seasoning flask").
+ * @param objectId Canonical clip object identifier
+ * @returns Cleaned short object name
+ */
+export function formatShortObjectName(objectId: string): string {
+  const slug = objectId.split('.').pop() ?? objectId;
+  return slug.replace(/[_-]+/g, ' ').trim();
+}
+
+/**
+ * Build non-overlapping Objects lane spans from active action object_ids (e.g., "wok / spatula").
+ * Concurrent bimanual overlap actions merge their active object sets cleanly into one synchronized bar.
+ * @param actions Clip atomic action spans
+ * @returns Chronological non-overlapping ObjectsLaneItem spans
+ */
+export function buildObjectsLaneItems(actions: SegmentSpan[]): ObjectsLaneItem[] {
+  const withObjects = actions.filter(
+    (act) => act.object_ids && act.object_ids.length > 0 && act.end_s > act.start_s + 1e-4
+  );
+  if (withObjects.length === 0) {
+    return [];
+  }
+
+  const rawPoints = new Set<number>();
+  for (const act of withObjects) {
+    rawPoints.add(Number(act.start_s.toFixed(4)));
+    rawPoints.add(Number(act.end_s.toFixed(4)));
+  }
+  const sortedPts = Array.from(rawPoints).sort((a, b) => a - b);
+  const slices: ObjectsLaneItem[] = [];
+
+  for (let i = 0; i < sortedPts.length - 1; i += 1) {
+    const segStart = sortedPts[i];
+    const segEnd = sortedPts[i + 1];
+    if (segEnd - segStart < 0.02) {
+      continue;
+    }
+    const mid = 0.5 * (segStart + segEnd);
+    const activeHere = withObjects
+      .filter((act) => act.start_s <= mid && act.end_s > mid)
+      .sort(
+        (a, b) =>
+          (a.verb === 'hold' ? 1 : 0) - (b.verb === 'hold' ? 1 : 0) ||
+          a.start_s - b.start_s
+      );
+    if (activeHere.length === 0) {
+      continue;
+    }
+
+    const seenNames = new Set<string>();
+    const uniqueObjectIds: string[] = [];
+    const cleanedNames: string[] = [];
+    for (const act of activeHere) {
+      for (const oid of act.object_ids) {
+        const clean = formatShortObjectName(oid);
+        if (clean && !seenNames.has(clean.toLowerCase())) {
+          seenNames.add(clean.toLowerCase());
+          uniqueObjectIds.push(oid);
+          cleanedNames.push(clean);
+        }
+      }
+    }
+    if (cleanedNames.length === 0) {
+      continue;
+    }
+
+    const primarySeg = activeHere[0];
+    const combinedLabel = cleanedNames.join(' / ');
+    const prev = slices[slices.length - 1];
+    if (
+      prev &&
+      Math.abs(prev.end_s - segStart) <= 1e-3 &&
+      prev.targetSegment.id === primarySeg.id &&
+      prev.label === combinedLabel
+    ) {
+      prev.end_s = segEnd;
+    } else {
+      slices.push({
+        id: `obj-${i}-${primarySeg.id}`,
+        start_s: segStart,
+        end_s: segEnd,
+        label: combinedLabel,
+        objectIds: uniqueObjectIds,
+        targetSegment: primarySeg,
+      });
+    }
+  }
+
+  return slices;
+}
+
+/**
+ * Determine major and minor time-ruler tick intervals (in seconds) based on zoom mode and px/s scale.
+ */
+export function computeTimelineTickStep(
+  isFitMode: boolean,
+  pxPerSecond: number,
+  durationSeconds: number
+): { majorStepSec: number; minorStepSec: number } {
+  if (isFitMode) {
+    if (durationSeconds >= 180) {
+      return { majorStepSec: 60, minorStepSec: 15 };
+    }
+    if (durationSeconds >= 75) {
+      return { majorStepSec: 15, minorStepSec: 5 };
+    }
+    if (durationSeconds >= 25) {
+      return { majorStepSec: 5, minorStepSec: 1 };
+    }
+    return { majorStepSec: 2, minorStepSec: 1 };
+  }
+
+  if (pxPerSecond >= 20) {
+    return { majorStepSec: 5, minorStepSec: 1 };
+  }
+  if (pxPerSecond >= 10) {
+    return { majorStepSec: 10, minorStepSec: 2 };
+  }
+  if (pxPerSecond >= 5) {
+    return { majorStepSec: 30, minorStepSec: 5 };
+  }
+  return { majorStepSec: 60, minorStepSec: 15 };
+}
+
 /**
  * Extract compact numeric badge text from a canonical segment ID (e.g., "M7.a04" -> "4").
  * @param segmentId Canonical segment identifier

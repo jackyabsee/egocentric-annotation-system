@@ -15,7 +15,7 @@ from app.service.clips import ClipManagementService
 from app.service.ingestion import VideoIngestionService
 
 SAMPLE_VIDEO_PATH = Path(
-    r"C:\Users\jacky\OneDrive\文件\DSC4116 Data Science Capstone\Video\Sample video 1.mp4"
+    r"C:\Users\jacky\OneDrive\文件\DSC4116 Data Science Capstone\Video\S01_tabletop_manipulation_1239s.mp4"
 )
 TRS_ANNOTATIONS_PATH = Path(
     r"C:\Users\jacky\.gemini\antigravity\brain\4134b4df-ef26-4c2d-8da1-417eb9043737\scratch\trs_demo\data_annotations.json"

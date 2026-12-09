@@ -663,20 +663,119 @@ h1 {
   font-variant-numeric: tabular-nums;
 }
 
-/* Timeline */
+/* Timeline (CyberAtlas Timeflow: Zoomable, Horizontally Scrollable, Auto-Following) */
 .timeline-heading {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
-  padding: 15px 16px 10px;
+  gap: 8px 12px;
+  padding: 12px 16px 10px;
   border-top: 1px solid var(--line);
   font-size: 12px;
+}
+
+.timeline-heading-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .timeline-heading span {
   font-size: 10px;
   color: var(--muted);
+}
+
+.timeline-heading span.timeline-scale-badge {
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #142336;
+  border: 1px solid #284669;
+  color: #bce0ff;
+}
+
+.timeline-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.timeline-zoom-group,
+.timeline-follow-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: #0f1318;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 2px;
+}
+
+.timeline-ctrl-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  padding: 3px 8px;
+  border-radius: 5px;
+  line-height: 1.25;
+}
+
+.timeline-ctrl-btn.icon-btn {
+  padding: 3px 7px;
+  font-weight: 700;
+}
+
+.timeline-ctrl-btn:hover:not(:disabled) {
+  background: #1b222c;
+  color: var(--ink);
+  border-color: transparent;
+}
+
+.timeline-ctrl-btn.active {
+  background: #1b3554;
+  border-color: #2f5b8f;
+  color: #e2f0ff;
+  font-weight: 600;
+}
+
+.timeline-scroll-viewport {
+  position: relative;
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-top: 1px solid #1e242d;
+  background: #0d1015;
+  scrollbar-width: thin;
+  scrollbar-color: #2f3846 #0d1015;
+}
+
+.timeline-scroll-viewport::-webkit-scrollbar {
+  height: 9px;
+}
+
+.timeline-scroll-viewport::-webkit-scrollbar-track {
+  background: #0d1015;
+}
+
+.timeline-scroll-viewport::-webkit-scrollbar-thumb {
+  background: #2b3340;
+  border-radius: 5px;
+}
+
+.timeline-scroll-viewport::-webkit-scrollbar-thumb:hover {
+  background: #3b4658;
+}
+
+.timeline-canvas {
+  position: relative;
+  min-width: 100%;
 }
 
 .timeline-lanes {
@@ -691,10 +790,70 @@ h1 {
   margin-bottom: 6px;
 }
 
+.timeline-row.timeflow-row {
+  align-items: stretch;
+  gap: 0;
+  margin-bottom: 0;
+  border-bottom: 1px solid #1a2029;
+}
+
 .lane-label {
   font-size: 9px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
+  color: var(--muted);
+}
+
+.timeflow-row .lane-label,
+.timeline-ruler-row .lane-label {
+  position: sticky;
+  left: 0;
+  z-index: 6;
+  background: #14181f;
+  border-right: 1px solid #262e3a;
+  border-left: 3px solid #3c4656;
+  display: flex;
+  align-items: center;
+  padding: 0 8px 0 9px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0.15px;
+  color: #cbd2dc;
+  box-shadow: 4px 0 10px rgba(0, 0, 0, 0.38);
+  user-select: none;
+}
+
+.timeflow-row .lane-label.accent-subtask {
+  border-left-color: #5cc9a0;
+}
+
+.timeflow-row .lane-label.accent-action {
+  border-left-color: #4ea1ff;
+}
+
+.timeflow-row .lane-label.accent-overlap {
+  border-left-color: #38bdf8;
+}
+
+.timeflow-row .lane-label.accent-left-hand {
+  border-left-color: #a78bfa;
+}
+
+.timeflow-row .lane-label.accent-right-hand {
+  border-left-color: #f59e0b;
+}
+
+.timeflow-row .lane-label.accent-objects {
+  border-left-color: #ec4899;
+}
+
+.timeline-ruler-row .lane-label.ruler-corner {
+  border-left-color: #333c4a;
+  background: #11151c;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
   color: var(--muted);
 }
 
@@ -706,8 +865,18 @@ h1 {
   cursor: pointer;
 }
 
+.timeflow-row .lane {
+  height: 31px;
+  border-radius: 0;
+  background: #0f1319;
+}
+
 .hand-lane-row .lane {
-  background: #131820;
+  background: #121720;
+}
+
+.objects-lane-row .lane {
+  background: #10151d;
 }
 
 .span-bar {
@@ -716,13 +885,37 @@ h1 {
   height: 24px;
   padding: 0 3px;
   font-size: 9px;
-  border-radius: 3px;
+  border-radius: 4px;
   min-width: 3px;
   overflow: hidden;
   white-space: nowrap;
   background: #22344f;
   border: 1px solid #31486a;
   color: #cfe0f7;
+  z-index: 1;
+}
+
+.span-bar.wide-label {
+  justify-content: flex-start;
+  text-align: left;
+  padding: 0 7px;
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.span-bar.compact-tag {
+  justify-content: center;
+  padding: 0 2px;
+  font-size: 9px;
+}
+
+.span-bar-text {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .span-bar.action {
@@ -737,10 +930,25 @@ h1 {
   color: #d6cbf2;
 }
 
+.span-bar.right-hand-bar {
+  background: #1f3347;
+  border-color: #2f4f6f;
+  color: #c8e1fa;
+}
+
 .span-bar.hand-bar.both-hands {
   background: #3a2e20;
   border-color: #5b472c;
   color: #e8d3b4;
+}
+
+.span-bar.objects-bar {
+  background: #262033;
+  border-color: #3f3254;
+  color: #dfd0f5;
+  height: 22px;
+  top: 4px;
+  font-size: 10px;
 }
 
 .span-bar.unobserved {
@@ -757,19 +965,26 @@ h1 {
 
 .span-bar.playing {
   background: #3f6ac4;
-  border-color: #5b86dd;
+  border-color: #6590e8;
   color: #fff;
+  z-index: 2;
 }
 
 .span-bar.action.playing {
   background: #2e7d68;
-  border-color: #43a186;
+  border-color: #49ad91;
+  color: #fff;
+}
+
+.span-bar.objects-bar.playing {
+  background: #5b347a;
+  border-color: #844eb0;
   color: #fff;
 }
 
 .span-bar.selected {
   box-shadow: 0 0 0 2px var(--blue);
-  z-index: 2;
+  z-index: 3;
 }
 
 .playhead {
@@ -780,6 +995,89 @@ h1 {
   background: #e8eaed;
   pointer-events: none;
   z-index: 3;
+}
+
+.timeline-playhead-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #67e8f9;
+  box-shadow: 0 0 8px rgba(103, 232, 249, 0.5);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.timeline-playhead-line::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #67e8f9;
+}
+
+.timeline-ruler-row {
+  display: grid;
+  align-items: stretch;
+  gap: 0;
+  height: 26px;
+  background: #11151c;
+}
+
+.timeline-ruler-track {
+  position: relative;
+  height: 26px;
+  cursor: pointer;
+  overflow: hidden;
+  user-select: none;
+}
+
+.ruler-minor-tick {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 5px;
+  background: #28303d;
+  pointer-events: none;
+}
+
+.ruler-major-tick {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  font-size: 9.5px;
+  color: #9aa4b2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ruler-major-tick.align-start {
+  transform: translateX(2px);
+  align-items: flex-start;
+}
+
+.ruler-major-tick.align-end {
+  transform: translateX(-100%);
+  align-items: flex-end;
+}
+
+.ruler-tick-mark {
+  display: block;
+  width: 1px;
+  height: 7px;
+  background: #4b5668;
+  margin-bottom: 2px;
+}
+
+.ruler-major-tick b {
+  font-weight: 500;
 }
 
 .timeline-ticks {
@@ -1663,4 +1961,79 @@ tr.pareto-row td:first-child {
 .scene-slice-breakdown h3 {
   margin: 0 0 10px;
   font-size: 14px;
+}
+
+/* Paradigm & Contact-Sheet Grid/FPS Ablation Badges */
+.level-pill.paradigm-single-pass,
+.tag.paradigm-single-pass,
+.telemetry-chip.paradigm-single-pass {
+  background: #112a3d;
+  border-color: #24577a;
+  color: #93dcff;
+}
+
+.level-pill.paradigm-zero-shot,
+.tag.paradigm-zero-shot,
+.telemetry-chip.paradigm-zero-shot {
+  background: #132c24;
+  border-color: #235846;
+  color: #9ae8c8;
+}
+
+.level-pill.paradigm-agent,
+.tag.paradigm-agent,
+.telemetry-chip.paradigm-agent {
+  background: #172b46;
+  border-color: #2d558a;
+  color: #c2dfff;
+}
+
+.level-pill.paradigm-sft,
+.tag.paradigm-sft,
+.telemetry-chip.paradigm-sft {
+  background: #251d3a;
+  border-color: #493875;
+  color: #d9c8ff;
+}
+
+.level-pill.paradigm-manual,
+.tag.paradigm-manual,
+.telemetry-chip.paradigm-manual {
+  background: #2b2212;
+  border-color: #5c461f;
+  color: #f4cb76;
+}
+
+.level-pill.model-pill {
+  text-transform: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  background: #1a2230;
+  border: 1px solid #2d3a50;
+  color: #d6e6ff;
+}
+
+.sheet-ablation-pill {
+  display: inline-block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 9.5px;
+  padding: 2px 6px;
+  margin-left: 4px;
+  border-radius: 4px;
+  background: #172822;
+  border: 1px solid #2b5446;
+  color: #9ee6c9;
+}
+
+.sheet-ablation-pill.fps {
+  background: #241e34;
+  border-color: #463968;
+  color: #d9c8ff;
+}
+
+.run-sub-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
 }

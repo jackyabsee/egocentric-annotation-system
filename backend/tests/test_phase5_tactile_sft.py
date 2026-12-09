@@ -294,3 +294,135 @@ def testVisuoTactileOrchestratorAblationAndSceneDisjointQwenSftExport(tmp_path: 
     assert "finetuning_type: lora" in yamlContent
     assert "template: qwen2_vl" in yamlContent
     session.close()
+
+
+def testCalibratedTactileDebouncingBimanualStabilizationAndVocabUnification() -> None:
+    """Verify Step 2 palm downweighting, hysteresis gap-bridging, bimanual stabilization, and Stage 9 slug unification."""
+    from app.schema.tactile import (
+        ADC_MAX_VALUE,
+        DEFAULT_TAXEL_LAYOUT,
+        TactileDiagnosticsSummary,
+        TactileFrameSample,
+        TactileStreamRecord,
+    )
+
+    samples: list[TactileFrameSample] = []
+    # Build a 4.5s @ 10Hz synthetic sequence (45 ticks):
+    # - [0.0, 0.2): isolated brief 0.2s spike (separated by >= 0.8s gap -> debounced out < 0.35s)
+    # - [1.0, 4.0): sustained bilateral fingertip contact with a 0.3s dropout gap at [2.3, 2.6)
+    #               (<= 0.50s gap should be bridged into a single 'both' bout)
+    # - [4.1, 4.5): moderate palm-only contact (~2600 ADC * 0.45 = 1170 ADC) -> low prob, not triggered
+    for tick in range(45):
+        t = round(tick * 0.1, 2)
+        leftFilt = [0.0] * 11
+        rightFilt = [0.0] * 11
+        lOv, rOv = 0.20, 0.20
+        lSpd, rSpd = 0.50, 0.50
+        lAct, rAct = False, False
+
+        if 0.0 <= t < 0.2:
+            leftFilt[0] = 6500.0
+            lOv, lSpd, lAct = 0.85, 0.10, True
+        elif 1.0 <= t < 4.0:
+            if not (2.3 <= t < 2.6):
+                leftFilt[1] = 6800.0
+                rightFilt[1] = 6900.0
+                lOv, rOv = 0.85, 0.85
+                lSpd, rSpd = 0.10, 0.10
+                lAct, rAct = True, True
+            else:
+                lOv, rOv = 0.60, 0.60
+                lSpd, rSpd = 0.15, 0.15
+        elif t >= 4.1:
+            # Moderate palm pressure only (indices 8..10): 2600 * 0.45 = 1170 ADC
+            leftFilt[9] = 2600.0
+            lOv, lSpd, lAct = 0.30, 0.40, True
+
+        samples.append(
+            TactileFrameSample(
+                timeSeconds=t,
+                leftRawAdc=[int(v) for v in leftFilt],
+                rightRawAdc=[int(v) for v in rightFilt],
+                leftFilteredAdc=leftFilt,
+                rightFilteredAdc=rightFilt,
+                leftVisualOverlap=lOv,
+                rightVisualOverlap=rOv,
+                leftWristSpeed=lSpd,
+                rightWristSpeed=rSpd,
+                leftContactProb=0.8 if lAct else 0.1,
+                rightContactProb=0.8 if rAct else 0.1,
+                leftRawActive=lAct,
+                rightRawActive=rAct,
+                leftFilteredActive=lAct,
+                rightFilteredActive=rAct,
+                artifactFlags=[],
+            )
+        )
+
+    stream = TactileStreamRecord(
+        clipId="T_TEST",
+        sourceLabel="unit_test",
+        sampleRateHz=10.0,
+        adcMax=ADC_MAX_VALUE,
+        taxelLayout=list(DEFAULT_TAXEL_LAYOUT),
+        samples=samples,
+        diagnostics=TactileDiagnosticsSummary(totalSamples=len(samples)),
+        createdAt=datetime.now(timezone.utc).isoformat(),
+    )
+
+    calibratedBouts = TactileSignalService.extractCalibratedContactBouts(stream)
+    # Brief 0.2s spike and palm-only tail eliminated; 0.3s internal dropout bridged into 1 clean 'both' bout
+    assert len(calibratedBouts) == 1
+    assert calibratedBouts[0].hand == "both"
+    assert abs(calibratedBouts[0].startSeconds - 1.0) < 0.11
+    assert abs(calibratedBouts[0].endSeconds - 4.0) < 0.11
+
+    leftDemoted = _buildSpan(
+        "T_TEST.a01",
+        "action",
+        1.0,
+        3.9,
+        "Hold box with both hands",
+        verb="hold",
+        hands="left",
+        parentId="T_TEST.s01",
+        objectId="T_TEST.cardboard_box_2",
+    )
+    existingBoth = _buildSpan(
+        "T_TEST.a02",
+        "action",
+        4.1,
+        4.5,
+        "Steady carton with both hands",
+        verb="hold",
+        hands="both",
+        parentId="T_TEST.s01",
+        objectId="T_TEST.snack_packet",
+    )
+    stabilized, promoted = TactileSignalService.stabilizeBimanualActions(
+        stream, [leftDemoted, existingBoth]
+    )
+    assert promoted == 1
+    assert stabilized[0].hands == "both"
+    assert "right" in stabilized[0].handRoles
+    # Must never demote an existing 'both' action even when palm-only force is low
+    assert stabilized[1].hands == "both"
+
+    # Stage 9 object-slug canonicalization checks (including preserving pluralia tantum)
+    assert AnnotationOrchestratorService.canonicalizeObjectSlug("T1.snack_packet") == "T1.snack_pack"
+    assert AnnotationOrchestratorService.canonicalizeObjectSlug("T1.shipping_carton_2") == "T1.shipping_carton"
+    assert AnnotationOrchestratorService.canonicalizeObjectSlug("S9.wood_panel") == "S9.wooden_panel"
+    assert AnnotationOrchestratorService.canonicalizeObjectSlug("T1.beverage_shelves") == "T1.beverage_shelf"
+    assert AnnotationOrchestratorService.canonicalizeObjectSlug("S1.cooking_chopsticks") == "S1.cooking_chopsticks"
+    assert AnnotationOrchestratorService.canonicalizeObjectSlug("S4.pruning_shears") == "S4.pruning_shears"
+
+    objs = [
+        ClipObjectItem(objectId="T1.snack_packet", description="Snack pouch 1"),
+        ClipObjectItem(objectId="T1.snack_pouch", description="Snack pouch 2"),
+    ]
+    subs = [_buildSpan("T1.s01", "subtask", 0.0, 4.0, "Restock snacks", objectId="T1.shipping_carton_2")]
+    uObjs, uSubs, uActs = AnnotationOrchestratorService.unifyVocabulary(objs, subs, stabilized)
+    assert [o.objectId for o in uObjs] == ["T1.snack_pack"]
+    assert uSubs[0].objectIds == ["T1.shipping_carton"]
+    assert uActs[0].objectIds == ["T_TEST.shipping_carton"]
+    assert uActs[1].objectIds == ["T_TEST.snack_pack"]

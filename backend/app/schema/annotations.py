@@ -10,7 +10,7 @@ ResolutionTier = Literal["1920x1080", "640x360", "320x200", "native"]
 SegmentLevel = Literal["subtask", "action"]
 HandSide = Literal["left", "right", "both", "unknown"]
 ReviewStatus = Literal["pending", "accepted", "needs_changes"]
-TactileMode = Literal["none", "raw", "filtered"]
+TactileMode = Literal["none", "raw", "filtered", "calibrated"]
 BoundaryBasis = Literal[
     "clip_edge",
     "sampled_visual_estimate",
@@ -167,7 +167,14 @@ class SamplingSummary(CamelAliasModel):
 class RunCostTelemetry(CamelAliasModel):
     """Execution cost, token, workflow-stage, and configuration telemetry for an annotation run."""
 
-    paradigm: Literal["manual", "qwen-vl-sft", "vlm-zero-shot", "agent-multi-pass", "trs-import"]
+    paradigm: Literal[
+        "manual",
+        "qwen-vl-sft",
+        "vlm-zero-shot",
+        "vlm-single-pass",
+        "agent-multi-pass",
+        "trs-import",
+    ]
     modelName: str = Field(..., alias="model_name")
     granularityMode: str = Field(default="content-driven", alias="granularity_mode")
     resolutionTier: ResolutionTier = Field(default="native", alias="resolution_tier")

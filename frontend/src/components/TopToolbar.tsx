@@ -5,6 +5,12 @@ import type {
   ClipRecord,
   WorkbenchTab,
 } from '../types/annotation-schema';
+import {
+  extractContactSheetSpec,
+  getParadigmBadgeSpec,
+  resolveModelInfo,
+  resolveRunCostSummary,
+} from '../utils/model-telemetry';
 import { formatClockTime } from '../utils/time-lanes';
 
 export interface TopToolbarProps {
@@ -46,6 +52,19 @@ function TopToolbarComponent({
   const totalSpans = activeRun
     ? activeRun.subtasks.length + activeRun.actions.length
     : 0;
+
+  const activeParadigm = activeRun
+    ? getParadigmBadgeSpec(activeRun.telemetry.paradigm)
+    : null;
+  const activeModelInfo = activeRun
+    ? resolveModelInfo(activeRun.telemetry.model_name)
+    : null;
+  const activeSheetSpec = activeRun
+    ? extractContactSheetSpec(activeRun.telemetry, activeRun.run_name)
+    : null;
+  const activeCostSummary = activeRun
+    ? resolveRunCostSummary(activeRun.telemetry, clip.duration_s)
+    : null;
 
   return (
     <div className="top-section">
@@ -112,12 +131,22 @@ function TopToolbarComponent({
                 onChange={(e) => onSelectRun(e.target.value)}
                 aria-label="Select annotation run version"
               >
-                {clip.runs.map((runItem) => (
-                  <option key={runItem.run_id} value={runItem.run_id}>
-                    {runItem.is_ground_truth ? '★ ' : ''}
-                    {runItem.run_name} ({runItem.telemetry.model_name})
-                  </option>
-                ))}
+                {clip.runs.map((runItem) => {
+                  const sh = extractContactSheetSpec(
+                    runItem.telemetry,
+                    runItem.run_name
+                  );
+                  const sheetSuffix = sh.usedContactSheet
+                    ? ` · ${sh.compactBadge}`
+                    : '';
+                  return (
+                    <option key={runItem.run_id} value={runItem.run_id}>
+                      {runItem.is_ground_truth ? '★ ' : ''}
+                      {runItem.run_name} ({runItem.telemetry.model_name}
+                      {sheetSuffix})
+                    </option>
+                  );
+                })}
               </select>
             </label>
 
@@ -170,22 +199,45 @@ function TopToolbarComponent({
         </div>
       </section>
 
-      {activeRun && (
+      {activeRun && activeParadigm && activeSheetSpec && activeCostSummary && (
         <div className="telemetry-strip" aria-label="Active run telemetry">
-          <span className="telemetry-chip">
-            <strong>Paradigm:</strong> {activeRun.telemetry.paradigm}
+          <span className={`telemetry-chip ${activeParadigm.toneClass}`}>
+            <strong>Paradigm:</strong> {activeParadigm.shortLabel} (
+            <code>{activeRun.telemetry.paradigm}</code>)
           </span>
-          <span className="telemetry-chip">
-            <strong>Model:</strong> {activeRun.telemetry.model_name}
+          <span
+            className="telemetry-chip"
+            title={
+              activeModelInfo
+                ? `${activeModelInfo.displayName} (${activeModelInfo.tierLabel}) · ${
+                    activeCostSummary.rateNote ?? ''
+                  }`
+                : activeRun.telemetry.model_name
+            }
+          >
+            <strong>Model:</strong>{' '}
+            {activeModelInfo ? `${activeModelInfo.displayName} (` : ''}
+            <code>{activeRun.telemetry.model_name}</code>
+            {activeModelInfo ? ')' : ''}
           </span>
           <span className="telemetry-chip">
             <strong>Resolution:</strong> {activeRun.telemetry.resolution_tier}
           </span>
           <span className="telemetry-chip">
             <strong>Contact Sheet:</strong>{' '}
-            {activeRun.telemetry.used_contact_sheet
-              ? `Yes (${activeRun.telemetry.contact_sheet_grid ?? '5x3'})`
-              : 'Single Frames'}
+            {activeSheetSpec.usedContactSheet ? (
+              <>
+                <code>{activeSheetSpec.gridTag}</code>
+                {activeSheetSpec.fpsTag ? (
+                  <>
+                    {' '}
+                    · <code>{activeSheetSpec.fpsTag}</code>
+                  </>
+                ) : null}
+              </>
+            ) : (
+              activeSheetSpec.detailLabel
+            )}
           </span>
           <span className="telemetry-chip">
             <strong>Tactile:</strong> {activeRun.telemetry.tactile_mode}
@@ -212,13 +264,12 @@ function TopToolbarComponent({
               activeRun.telemetry.prompt_tokens + activeRun.telemetry.completion_tokens
             ).toLocaleString()}
           </span>
-          <span className="telemetry-chip accent">
-            <strong>Cost:</strong> $
-            {(
-              activeRun.telemetry.cost_per_hour_usd ??
-              activeRun.telemetry.cost_per_minute_usd * 60
-            ).toFixed(3)}
-            /hr (${activeRun.telemetry.estimated_cost_usd.toFixed(4)} clip)
+          <span
+            className="telemetry-chip accent"
+            title={activeCostSummary.rateNote ?? undefined}
+          >
+            <strong>Cost:</strong> ${activeCostSummary.costPerHourUsd.toFixed(3)}/hr ($
+            {activeCostSummary.estimatedCostUsd.toFixed(4)} clip)
           </span>
         </div>
       )}

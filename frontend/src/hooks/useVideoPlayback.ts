@@ -93,6 +93,39 @@ export function useVideoPlayback(
     };
   }, [clipKey]);
 
+  useEffect(() => {
+    if (!isPlaying) {
+      return undefined;
+    }
+    let rafId = 0;
+    let lastSyncedTime = -1;
+
+    const tick = () => {
+      const el = videoRef.current;
+      if (el && !el.paused && !el.ended) {
+        const nextTime = el.currentTime;
+        if (replayStopAtRef.current !== null && nextTime >= replayStopAtRef.current) {
+          el.pause();
+          replayStopAtRef.current = null;
+          setCurrentTime(nextTime);
+          return;
+        }
+        if (Math.abs(nextTime - lastSyncedTime) >= 0.033) {
+          lastSyncedTime = nextTime;
+          setCurrentTime(nextTime);
+        }
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
+  }, [isPlaying]);
+
   const seekTo = useCallback(
     (seconds: number) => {
       const clamped = Math.max(0, Math.min(durationSeconds || 0, seconds));

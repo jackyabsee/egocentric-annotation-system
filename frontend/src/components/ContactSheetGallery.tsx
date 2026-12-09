@@ -56,7 +56,8 @@ function ContactSheetGalleryComponent({
               <p>
                 No composite Contact Sheets cached on this clip record (remote TRS stream).
                 Select local clip <strong>S1</strong> or ingest a local MP4 via{' '}
-                <code>cli/ingest.py</code> to inspect 5×3 Contact Sheets.
+                <code>cli/ingest.py</code> to inspect timestamped Contact Sheets (2×6, 2×4,
+                2×3, 5×3).
               </p>
             </div>
           ) : (

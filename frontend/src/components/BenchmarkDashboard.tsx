@@ -7,6 +7,12 @@ import type {
   PairwiseRunEvaluation,
   TactileMode,
 } from '../types/annotation-schema';
+import {
+  extractContactSheetSpec,
+  getParadigmBadgeSpec,
+  resolveModelInfo,
+  resolveRunCostSummary,
+} from '../utils/model-telemetry';
 import ParetoScatterChart from './ParetoScatterChart';
 
 export interface BenchmarkDashboardProps {
@@ -16,16 +22,28 @@ export interface BenchmarkDashboardProps {
 
 type ParadigmFilter =
   | 'all'
+  | 'vlm-single-pass'
   | 'vlm-zero-shot'
-  | 'qwen-vl-sft'
   | 'agent-multi-pass'
+  | 'qwen-vl-sft'
   | 'manual';
 type TactileFilter = 'all' | TactileMode;
+type SheetAblationFilter =
+  | 'all'
+  | '2x3'
+  | '2x4'
+  | '2x6'
+  | '5x3'
+  | '1fps'
+  | '2fps'
+  | '3fps';
 
 interface ParadigmAggregateCard {
   paradigm: string;
   label: string;
+  toneClass: string;
   runCount: number;
+  meanPsj: number;
   meanSemanticF1: number;
   meanActionF1At50: number;
   meanActionF1At75: number;
@@ -35,20 +53,13 @@ interface ParadigmAggregateCard {
   paretoCount: number;
 }
 
-const PARADIGM_LABELS: Record<string, string> = {
-  'vlm-zero-shot': 'Zero-Shot VLM (Contact Sheet)',
-  'qwen-vl-sft': 'Domain-Trained Open-Source (SFT)',
-  'agent-multi-pass': '9-Stage Visuo-Tactile Agent',
-  manual: 'Manual Human Baseline',
-  'trs-import': 'TRS Reference Baseline',
-};
-
 function formatOptionalF1(val: number | null | undefined): string {
   return val === null || val === undefined ? '—' : `${val.toFixed(1)}%`;
 }
 
 /**
- * Phase 4 & 6 Quantitative 4x4 Benchmark Dashboard displaying Paradigm Scorecards, Pareto Frontier, and Multi-Dimensional Leaderboard.
+ * Quantitative Benchmark Dashboard displaying Paradigm Scorecards, Contact-Sheet Grid/FPS Ablations,
+ * Pareto Frontier, and Multi-Dimensional Leaderboard across VLM Agent models.
  */
 function BenchmarkDashboardComponent({
   clip,
@@ -66,6 +77,7 @@ function BenchmarkDashboardComponent({
   const bench = useBenchmarkData(clip.id, defaultRefId);
   const [paradigmFilter, setParadigmFilter] = useState<ParadigmFilter>('all');
   const [tactileFilter, setTactileFilter] = useState<TactileFilter>('all');
+  const [sheetFilter, setSheetFilter] = useState<SheetAblationFilter>('all');
   const [selectedSceneRunId, setSelectedSceneRunId] = useState<string>('');
 
   const report = bench.activeReport;
@@ -92,9 +104,17 @@ function BenchmarkDashboardComponent({
       if (tactileFilter !== 'all' && row.telemetry.tactile_mode !== tactileFilter) {
         return false;
       }
+      if (sheetFilter !== 'all') {
+        const spec = extractContactSheetSpec(row.telemetry, row.candidate_run_name);
+        const matchesGrid = spec.gridTag?.toLowerCase() === sheetFilter;
+        const matchesFps = spec.fpsTag?.toLowerCase() === sheetFilter;
+        if (!matchesGrid && !matchesFps) {
+          return false;
+        }
+      }
       return true;
     });
-  }, [report, paradigmFilter, tactileFilter]);
+  }, [report, paradigmFilter, tactileFilter, sheetFilter]);
 
   const paradigmScorecards = useMemo<ParadigmAggregateCard[]>(() => {
     if (!report || report.entries.length === 0) {
@@ -112,10 +132,21 @@ function BenchmarkDashboardComponent({
     for (const [paradigmKey, items] of grouped.entries()) {
       const count = items.length;
       const tacItems = items.filter((r) => r.telemetry.tactile_mode !== 'none');
+      const badgeSpec = getParadigmBadgeSpec(paradigmKey);
       cards.push({
         paradigm: paradigmKey,
-        label: PARADIGM_LABELS[paradigmKey] ?? paradigmKey,
+        label: badgeSpec.cardTitle,
+        toneClass: badgeSpec.toneClass,
         runCount: count,
+        meanPsj:
+          items.reduce(
+            (acc, r) =>
+              acc +
+              (r.action_metrics.permissible_subsegment_jaccard ??
+                r.action_metrics.semantic_f1 ??
+                r.action_metrics.f1_at_50),
+            0
+          ) / count,
         meanSemanticF1:
           items.reduce(
             (acc, r) => acc + (r.action_metrics.semantic_f1 ?? r.action_metrics.f1_at_50),
@@ -135,7 +166,8 @@ function BenchmarkDashboardComponent({
         meanCostPerHour:
           items.reduce(
             (acc, r) =>
-              acc + (r.telemetry.cost_per_hour_usd ?? r.telemetry.cost_per_minute_usd * 60),
+              acc +
+              resolveRunCostSummary(r.telemetry, r.clip_duration_s).costPerHourUsd,
             0
           ) / count,
         paretoCount: items.filter((r) => r.is_pareto_optimal).length,
@@ -145,7 +177,7 @@ function BenchmarkDashboardComponent({
   }, [report]);
 
   return (
-    <section className="benchmark-dashboard" aria-label="Quantitative 4x4 benchmark dashboard">
+    <section className="benchmark-dashboard" aria-label="Quantitative benchmark dashboard">
       <div className="compare-controls">
         <label>
           Evaluation Scope
@@ -217,10 +249,28 @@ function BenchmarkDashboardComponent({
             onChange={(e) => setParadigmFilter(e.target.value as ParadigmFilter)}
           >
             <option value="all">All Paradigms</option>
-            <option value="vlm-zero-shot">Zero-Shot VLM</option>
+            <option value="vlm-single-pass">Single-Pass VLM (vlm-single-pass)</option>
+            <option value="vlm-zero-shot">Zero-Shot VLM (vlm-zero-shot)</option>
+            <option value="agent-multi-pass">Multi-Pass Agent (agent-multi-pass)</option>
             <option value="qwen-vl-sft">Qwen2.5-VL LoRA SFT</option>
-            <option value="agent-multi-pass">3-Pass Agentic</option>
-            <option value="manual">Manual Baseline</option>
+            <option value="manual">Human Baseline</option>
+          </select>
+        </label>
+
+        <label>
+          Grid / FPS Ablation
+          <select
+            value={sheetFilter}
+            onChange={(e) => setSheetFilter(e.target.value as SheetAblationFilter)}
+          >
+            <option value="all">All Grids &amp; FPS</option>
+            <option value="2x3">Grid 2x3</option>
+            <option value="2x4">Grid 2x4</option>
+            <option value="2x6">Grid 2x6</option>
+            <option value="5x3">Grid 5x3</option>
+            <option value="1fps">Rate 1fps</option>
+            <option value="2fps">Rate 2fps</option>
+            <option value="3fps">Rate 3fps</option>
           </select>
         </label>
 
@@ -275,7 +325,7 @@ function BenchmarkDashboardComponent({
           </div>
 
           {paradigmScorecards.length > 0 && (
-            <div className="paradigm-scorecard-grid" aria-label="4-paradigm aggregate comparison">
+            <div className="paradigm-scorecard-grid" aria-label="Paradigm aggregate comparison">
               {paradigmScorecards.map((card) => (
                 <div key={card.paradigm} className="panel paradigm-scorecard">
                   <span className="eyebrow">
@@ -284,12 +334,14 @@ function BenchmarkDashboardComponent({
                   <h3>{card.label}</h3>
                   <div className="paradigm-metrics-row">
                     <div>
-                      <small>Mean Semantic F1</small>
-                      <strong>{card.meanSemanticF1.toFixed(1)}%</strong>
+                      <small>Mean EgoHome PSJ</small>
+                      <strong>{card.meanPsj.toFixed(1)}%</strong>
                     </div>
                     <div>
-                      <small>Mean F1@0.75</small>
-                      <strong>{card.meanActionF1At75.toFixed(1)}%</strong>
+                      <small>Sem F1 · F1@0.75</small>
+                      <strong>
+                        {card.meanSemanticF1.toFixed(1)}% · {card.meanActionF1At75.toFixed(1)}%
+                      </strong>
                     </div>
                     <div>
                       <small>Mean Bound Err</small>
@@ -320,17 +372,18 @@ function BenchmarkDashboardComponent({
                   Evaluated Runs)
                 </h2>
                 <p>
-                  Five Weekly-Report Benchmarks: Semantic F1 (LLM Judge) × Segment/Temporal F1
-                  (IoU@0.50, IoU@0.75 &amp; &lt;2s / &gt;20s strata) × Frame MoF &amp; Boundary
-                  Error × Hand Attribution &amp; Segment Density × Cost ($/hr) &amp; Tactile Gain.
+                  Quantitative VLM Agent &amp; Ablation Leaderboard: EgoHome PSJ (Permissible
+                  Subsegment Jaccard) × Semantic F1 (LLM Judge) × Segment/Temporal F1 (IoU@0.50,
+                  IoU@0.75 &amp; &lt;2s / &gt;20s strata) × Frame MoF &amp; Boundary Error × Hand
+                  Attribution × Cost ($/hr) &amp; Contact-Sheet Grid/FPS.
                 </p>
               </div>
             </div>
 
             {filteredEntries.length === 0 ? (
               <div className="empty-ledger">
-                No runs match the selected Paradigm / Tactile filters. Reset filters above to
-                inspect all runs.
+                No runs match the selected Paradigm / Grid / Tactile filters. Reset filters above
+                to inspect all runs.
               </div>
             ) : (
               <div className="table-wrap">
@@ -339,8 +392,11 @@ function BenchmarkDashboardComponent({
                     <tr>
                       <th>Clip</th>
                       <th>Candidate Run</th>
-                      <th>Model &amp; Evidence</th>
+                      <th>Model &amp; Contact Sheet</th>
                       <th>Tactile</th>
+                      <th title="Perceptron EgoHome Permissible Subsegment Jaccard (many-to-many temporal-semantic coverage)">
+                        EgoHome PSJ
+                      </th>
                       <th>Sem F1</th>
                       <th>Act F1@50</th>
                       <th>Act F1@75</th>
@@ -354,15 +410,29 @@ function BenchmarkDashboardComponent({
                   </thead>
                   <tbody>
                     {filteredEntries.map((row) => {
-                      const costHr =
-                        row.telemetry.cost_per_hour_usd ??
-                        row.telemetry.cost_per_minute_usd * 60;
+                      const costSummary = resolveRunCostSummary(
+                        row.telemetry,
+                        row.clip_duration_s
+                      );
+                      const costHr = costSummary.costPerHourUsd;
                       const tacGain = row.tactile_gain_f1 ?? 0;
                       const semF1 =
                         row.action_metrics.semantic_f1 ?? row.action_metrics.f1_at_50;
+                      const egoHomePsj =
+                        row.action_metrics.permissible_subsegment_jaccard ?? semF1;
+                      const subtaskPsj =
+                        row.subtask_metrics.permissible_subsegment_jaccard ??
+                        row.subtask_metrics.f1_at_50;
                       const densityPred =
                         row.action_metrics.pred_segments_per_min ?? 0;
                       const densityGt = row.action_metrics.gt_segments_per_min ?? 0;
+                      const paradigmSpec = getParadigmBadgeSpec(row.telemetry.paradigm);
+                      const modelInfo = resolveModelInfo(row.telemetry.model_name);
+                      const sheetSpec = extractContactSheetSpec(
+                        row.telemetry,
+                        row.candidate_run_name
+                      );
+
                       return (
                         <tr
                           key={`${row.clip_id}-${row.candidate_run_id}`}
@@ -383,18 +453,50 @@ function BenchmarkDashboardComponent({
                               {row.is_pareto_optimal ? '★ ' : ''}
                               {row.candidate_run_name}
                             </button>
-                            <div>
+                            <div className="run-sub-badges">
+                              <span className={`level-pill ${paradigmSpec.toneClass}`}>
+                                {row.telemetry.paradigm}
+                              </span>
                               <small className="muted">
-                                {row.telemetry.paradigm} · {row.telemetry.image_input_count} imgs
+                                {row.telemetry.image_input_count} imgs
                               </small>
                             </div>
                           </td>
                           <td>
-                            <span className="level-pill">{row.telemetry.model_name}</span>{' '}
-                            <small>
-                              {row.telemetry.resolution_tier} ·{' '}
-                              {row.telemetry.used_contact_sheet ? '5×3 CS' : 'Frames'}
-                            </small>
+                            <span
+                              className="level-pill model-pill"
+                              title={
+                                modelInfo
+                                  ? `${modelInfo.displayName} (${modelInfo.tierLabel}) · ${
+                                      costSummary.rateNote ?? ''
+                                    }`
+                                  : row.telemetry.model_name
+                              }
+                            >
+                              {row.telemetry.model_name}
+                            </span>{' '}
+                            {sheetSpec.usedContactSheet ? (
+                              <>
+                                <span className="sheet-ablation-pill">
+                                  {sheetSpec.gridTag}
+                                </span>
+                                {sheetSpec.fpsTag && (
+                                  <span className="sheet-ablation-pill fps">
+                                    {sheetSpec.fpsTag}
+                                  </span>
+                                )}
+                              </>
+                            ) : (
+                              <small className="muted">{sheetSpec.compactBadge}</small>
+                            )}
+                            <div>
+                              <small className="muted">
+                                {row.telemetry.resolution_tier}
+                                {(row.telemetry.high_freq_frames_sampled ?? 0) > 0
+                                  ? ` · +${row.telemetry.high_freq_frames_sampled} HF`
+                                  : ''}
+                              </small>
+                            </div>
                           </td>
                           <td>
                             <span
@@ -404,6 +506,9 @@ function BenchmarkDashboardComponent({
                             >
                               {row.telemetry.tactile_mode}
                             </span>
+                          </td>
+                          <td title={`Subtask PSJ: ${subtaskPsj.toFixed(1)}%`}>
+                            <strong>{egoHomePsj.toFixed(1)}%</strong>
                           </td>
                           <td>
                             <strong>{semF1.toFixed(1)}%</strong>
@@ -444,7 +549,9 @@ function BenchmarkDashboardComponent({
                               </span>
                             )}
                           </td>
-                          <td>${costHr.toFixed(3)}</td>
+                          <td title={costSummary.rateNote ?? undefined}>
+                            ${costHr.toFixed(3)}
+                          </td>
                           <td>
                             <strong>{row.composite_score.toFixed(1)}</strong>
                           </td>
@@ -497,7 +604,7 @@ function BenchmarkDashboardComponent({
                   <thead>
                     <tr>
                       <th>Candidate Run</th>
-                      <th>Paradigm &amp; Tactile</th>
+                      <th>Paradigm, Model &amp; Tactile</th>
                       <th>Mean Scene F1@50</th>
                       <th>Mean Sem F1</th>
                       <th>Cross-Scene Std (↓)</th>
@@ -506,45 +613,51 @@ function BenchmarkDashboardComponent({
                     </tr>
                   </thead>
                   <tbody>
-                    {sceneReport.run_summaries.map((rs) => (
-                      <tr
-                        key={rs.candidate_run_id}
-                        className={
-                          activeSceneRun?.candidate_run_id === rs.candidate_run_id
-                            ? 'pareto-row'
-                            : ''
-                        }
-                      >
-                        <td>
-                          <button
-                            type="button"
-                            className="row-select"
-                            onClick={() => setSelectedSceneRunId(rs.candidate_run_id)}
-                          >
-                            {rs.candidate_run_name}
-                          </button>
-                        </td>
-                        <td>
-                          <span className="level-pill">{rs.paradigm}</span>{' '}
-                          <span
-                            className={`level-pill ${
-                              rs.tactile_mode === 'filtered' ? 'action' : ''
-                            }`}
-                          >
-                            {rs.tactile_mode}
-                          </span>
-                        </td>
-                        <td>
-                          <strong>{rs.mean_scene_f1_at_50.toFixed(1)}%</strong>
-                        </td>
-                        <td>{rs.mean_scene_semantic_f1.toFixed(1)}%</td>
-                        <td>{rs.cross_scene_std_f1.toFixed(2)}%</td>
-                        <td>
-                          <strong>{rs.generalization_consistency_score.toFixed(1)}</strong>
-                        </td>
-                        <td>${rs.cost_per_hour_usd.toFixed(3)}</td>
-                      </tr>
-                    ))}
+                    {sceneReport.run_summaries.map((rs) => {
+                      const pSpec = getParadigmBadgeSpec(rs.paradigm);
+                      return (
+                        <tr
+                          key={rs.candidate_run_id}
+                          className={
+                            activeSceneRun?.candidate_run_id === rs.candidate_run_id
+                              ? 'pareto-row'
+                              : ''
+                          }
+                        >
+                          <td>
+                            <button
+                              type="button"
+                              className="row-select"
+                              onClick={() => setSelectedSceneRunId(rs.candidate_run_id)}
+                            >
+                              {rs.candidate_run_name}
+                            </button>
+                          </td>
+                          <td>
+                            <span className={`level-pill ${pSpec.toneClass}`}>
+                              {rs.paradigm}
+                            </span>{' '}
+                            <span className="level-pill model-pill">{rs.model_name}</span>{' '}
+                            <span
+                              className={`level-pill ${
+                                rs.tactile_mode === 'filtered' ? 'action' : ''
+                              }`}
+                            >
+                              {rs.tactile_mode}
+                            </span>
+                          </td>
+                          <td>
+                            <strong>{rs.mean_scene_f1_at_50.toFixed(1)}%</strong>
+                          </td>
+                          <td>{rs.mean_scene_semantic_f1.toFixed(1)}%</td>
+                          <td>{rs.cross_scene_std_f1.toFixed(2)}%</td>
+                          <td>
+                            <strong>{rs.generalization_consistency_score.toFixed(1)}</strong>
+                          </td>
+                          <td>${rs.cost_per_hour_usd.toFixed(3)}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

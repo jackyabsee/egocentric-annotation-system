@@ -2,7 +2,14 @@ import { memo, useMemo, useState } from 'react';
 import type { PairwiseRunEvaluation } from '../types/annotation-schema';
 
 export type ScatterXAxisMode = 'auto' | 'cost' | 'images';
-export type ScatterYAxisMetric = 'composite' | 'semantic_f1' | 'f1_50' | 'f1_75' | 'mof' | 'edit';
+export type ScatterYAxisMetric =
+  | 'composite'
+  | 'psj'
+  | 'semantic_f1'
+  | 'f1_50'
+  | 'f1_75'
+  | 'mof'
+  | 'edit';
 
 export interface ParetoScatterChartProps {
   entries: PairwiseRunEvaluation[];
@@ -17,6 +24,7 @@ const PAD_BOTTOM = 42;
 
 const PARADIGM_COLORS: Record<string, string> = {
   'agent-multi-pass': '#4ea1ff',
+  'vlm-single-pass': '#38bdf8',
   'vlm-zero-shot': '#5cc9a0',
   'qwen-vl-sft': '#b794f4',
   manual: '#d9a441',
@@ -47,7 +55,12 @@ function ParetoScatterChartComponent({ entries }: ParetoScatterChartProps) {
         effectiveXAxis === 'cost' ? hourlyCost : entry.telemetry.image_input_count;
 
       let yRaw = entry.composite_score;
-      if (yMetric === 'semantic_f1') {
+      if (yMetric === 'psj') {
+        yRaw =
+          entry.action_metrics.permissible_subsegment_jaccard ??
+          entry.action_metrics.semantic_f1 ??
+          entry.action_metrics.f1_at_50;
+      } else if (yMetric === 'semantic_f1') {
         yRaw = entry.action_metrics.semantic_f1 ?? entry.action_metrics.f1_at_50;
       } else if (yMetric === 'f1_50') {
         yRaw = entry.action_metrics.f1_at_50;
@@ -119,6 +132,7 @@ function ParetoScatterChartComponent({ entries }: ParetoScatterChartProps) {
               onChange={(e) => setYMetric(e.target.value as ScatterYAxisMetric)}
             >
               <option value="composite">Composite Score</option>
+              <option value="psj">EgoHome PSJ (%)</option>
               <option value="semantic_f1">Semantic F1 (LLM Judge %)</option>
               <option value="f1_50">Temporal F1@0.50 (%)</option>
               <option value="f1_75">Temporal F1@0.75 (%)</option>

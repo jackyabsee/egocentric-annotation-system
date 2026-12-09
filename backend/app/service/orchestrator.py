@@ -60,6 +60,7 @@ AnnotationParadigm = Literal[
     "manual",
     "qwen-vl-sft",
     "vlm-zero-shot",
+    "vlm-single-pass",
     "agent-multi-pass",
     "trs-import",
 ]
@@ -110,6 +111,42 @@ VERB_NORMALIZATION_MAP: dict[str, str] = {
     "drop": "release",
 }
 
+OBJECT_SLUG_SINGULAR_MAP: dict[str, str] = {
+    "shelves": "shelf",
+    "boxes": "box",
+    "candies": "candy",
+    "trays": "tray",
+    "bins": "bin",
+    "packets": "packet",
+    "packs": "pack",
+    "pouches": "pouch",
+    "bottles": "bottle",
+    "panels": "panel",
+    "screws": "screw",
+    "hinges": "hinge",
+    "cartons": "carton",
+    "rows": "row",
+    "baskets": "basket",
+}
+
+OBJECT_SLUG_CANONICAL_MAP: dict[str, str] = {
+    "snack_packet": "snack_pack",
+    "snack_pouch": "snack_pack",
+    "snack_pack_stack": "snack_pack",
+    "packed_snack_row": "snack_pack",
+    "cardboard_box": "shipping_carton",
+    "cardboard_supply_box": "shipping_carton",
+    "cardboard_display_box": "snack_display_box",
+    "phillips_screwdriver": "screwdriver",
+    "flathead_screwdriver": "screwdriver",
+    "wiping_rag": "cleaning_rag",
+    "cleaning_towel": "cleaning_cloth",
+    "wood_panel": "wooden_panel",
+    "drawer_panel": "wooden_panel",
+    "cabinet_panel": "wooden_panel",
+    "wooden_side_panel": "wooden_panel",
+}
+
 
 @dataclass(frozen=True)
 class AnnotationJobConfig:
@@ -123,6 +160,7 @@ class AnnotationJobConfig:
     useContactSheets: bool = True
     gridColumns: int = 5
     gridRows: int = 3
+    contactSheetGridTag: str | None = None
     tactileMode: TactileMode = "none"
     maxDurationSeconds: float | None = None
     assignedInstruction: str | None = None
@@ -247,7 +285,7 @@ class AnnotationOrchestratorService:
         )
         objects = self._buildObjectRegistry(clip.clipId, overviewResponse.objects)
 
-        if config.paradigm == "vlm-zero-shot":
+        if config.paradigm in ("vlm-zero-shot", "vlm-single-pass"):
             subtasks, actions = self._runSinglePassContentMode(
                 clipId=clip.clipId,
                 effectiveDuration=effectiveDuration,
@@ -281,7 +319,7 @@ class AnnotationOrchestratorService:
         highFreqFramesSampled = 0
         refinedBoundariesCount = 0
 
-        if config.enableHighFreqRefinement and config.paradigm != "vlm-zero-shot":
+        if config.enableHighFreqRefinement and config.paradigm not in ("vlm-zero-shot", "vlm-single-pass"):
             reviewWindows = self._identifyLocalReviewWindows(
                 clipId=clip.clipId,
                 actions=actions,
@@ -323,8 +361,13 @@ class AnnotationOrchestratorService:
                 )
                 executedStages.append("temporal_refinement")
 
-        # Stage 9: Final Annotation (verb schema normalization + 6 TRS mathematical invariants)
+        # Stage 9: Final Annotation (verb + object vocabulary unification, calibrated tactile stabilization, 6 TRS invariants)
         actions = self._normalizeActionVerbs(actions)
+        objects, subtasks, actions = self.unifyVocabulary(objects, subtasks, actions)
+        if config.tactileMode == "calibrated" and self.tactileService is not None:
+            stream = self.tactileService.getStreamForClip(clip.clipId)
+            if stream is not None:
+                actions, _ = self.tactileService.stabilizeBimanualActions(stream, actions)
 
         unknownList = list(overviewResponse.unknowns)
         if not hashVerified:
@@ -360,7 +403,7 @@ class AnnotationOrchestratorService:
             resolutionTier=config.resolutionTier,
             usedContactSheet=config.useContactSheets,
             contactSheetGrid=(
-                f"{config.gridColumns}x{config.gridRows}"
+                config.contactSheetGridTag or f"{config.gridColumns}x{config.gridRows}"
                 if config.useContactSheets
                 else None
             ),
@@ -2075,3 +2118,50 @@ class AnnotationOrchestratorService:
             else:
                 normalized.append(act)
         return normalized
+
+    @staticmethod
+    def canonicalizeObjectSlug(objectId: str) -> str:
+        """Normalize repetitive-scene object IDs onto singular canonical base slugs."""
+        prefix, slug = objectId.rsplit(".", 1) if "." in objectId else ("", objectId)
+        cleaned = re.sub(r"_\d+$", "", slug.strip().lower())
+        parts = cleaned.split("_")
+        if parts and parts[-1] in OBJECT_SLUG_SINGULAR_MAP:
+            parts[-1] = OBJECT_SLUG_SINGULAR_MAP[parts[-1]]
+        canonicalSlug = "_".join(parts)
+        canonicalSlug = OBJECT_SLUG_CANONICAL_MAP.get(canonicalSlug, canonicalSlug)
+        return f"{prefix}.{canonicalSlug}" if prefix else canonicalSlug
+
+    @classmethod
+    def unifyVocabulary(
+        cls,
+        objects: list[ClipObjectItem],
+        subtasks: list[SegmentSpan],
+        actions: list[SegmentSpan],
+    ) -> tuple[list[ClipObjectItem], list[SegmentSpan], list[SegmentSpan]]:
+        """Stage 9 canonical object-slug unification across registry, subtasks, and actions."""
+        unifiedObjects: list[ClipObjectItem] = []
+        seenObjIds: set[str] = set()
+        for obj in objects:
+            canonId = cls.canonicalizeObjectSlug(obj.objectId)
+            if canonId in seenObjIds:
+                continue
+            seenObjIds.add(canonId)
+            unifiedObjects.append(
+                obj.model_copy(update={"objectId": canonId})
+                if canonId != obj.objectId
+                else obj
+            )
+
+        def _remapSpans(spans: list[SegmentSpan]) -> list[SegmentSpan]:
+            remapped: list[SegmentSpan] = []
+            for span in spans:
+                if span.objectIds:
+                    canonIds = list(
+                        dict.fromkeys(cls.canonicalizeObjectSlug(oid) for oid in span.objectIds)
+                    )
+                    remapped.append(span.model_copy(update={"objectIds": canonIds}))
+                else:
+                    remapped.append(span)
+            return remapped
+
+        return unifiedObjects, _remapSpans(subtasks), _remapSpans(actions)

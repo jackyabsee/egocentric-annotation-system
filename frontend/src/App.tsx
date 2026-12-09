@@ -203,6 +203,7 @@ export function App() {
                   activeRun={workbench.activeRun}
                   selectedSegmentId={workbench.selectedSegmentId}
                   currentTime={playback.currentTime}
+                  isPlaying={playback.isPlaying}
                   onSelectSegment={handleSelectSegmentObj}
                   onSeekToTime={playback.seekTo}
                 />

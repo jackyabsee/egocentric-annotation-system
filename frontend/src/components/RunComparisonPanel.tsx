@@ -5,6 +5,12 @@ import type {
   SegmentSpan,
 } from '../types/annotation-schema';
 import {
+  extractContactSheetSpec,
+  getParadigmBadgeSpec,
+  resolveModelInfo,
+  resolveRunCostSummary,
+} from '../utils/model-telemetry';
+import {
   extractShortSegmentTag,
   formatClockTime,
   packIntervalLanes,
@@ -65,6 +71,11 @@ function RunComparisonPanelComponent({
       return null;
     }
     const actionLanes = packIntervalLanes(run.actions);
+    const paradigmSpec = getParadigmBadgeSpec(run.telemetry.paradigm);
+    const modelInfo = resolveModelInfo(run.telemetry.model_name);
+    const sheetSpec = extractContactSheetSpec(run.telemetry, run.run_name);
+    const costSummary = resolveRunCostSummary(run.telemetry, clip.duration_s);
+
     return (
       <div className="compare-run-card">
         <div className="compare-card-header">
@@ -76,19 +87,23 @@ function RunComparisonPanelComponent({
             </h3>
           </div>
           <div className="compare-badges">
-            <span className="tag">{run.telemetry.paradigm}</span>
-            <span className="tag">
+            <span className={`tag ${paradigmSpec.toneClass}`}>
+              {paradigmSpec.shortLabel} ({run.telemetry.paradigm})
+            </span>
+            <span
+              className="tag"
+              title={
+                modelInfo
+                  ? `${modelInfo.displayName} · ${costSummary.rateNote ?? ''}`
+                  : run.telemetry.model_name
+              }
+            >
+              {modelInfo ? `${modelInfo.displayName} · ` : ''}
               <code>{run.telemetry.model_name}</code>
             </span>
+            <span className="tag obj-tag">{sheetSpec.compactBadge}</span>
             <span className="tag">tactile:{run.telemetry.tactile_mode}</span>
-            <span className="tag">
-              $
-              {(
-                run.telemetry.cost_per_hour_usd ??
-                run.telemetry.cost_per_minute_usd * 60
-              ).toFixed(3)}
-              /hr
-            </span>
+            <span className="tag">${costSummary.costPerHourUsd.toFixed(3)}/hr</span>
           </div>
         </div>
 
@@ -174,12 +189,16 @@ function RunComparisonPanelComponent({
             value={referenceRun?.run_id ?? ''}
             onChange={(e) => setReferenceRunId(e.target.value)}
           >
-            {clip.runs.map((r) => (
-              <option key={r.run_id} value={r.run_id}>
-                {r.is_ground_truth ? '★ ' : ''}
-                {r.run_name} ({r.telemetry.model_name})
-              </option>
-            ))}
+            {clip.runs.map((r) => {
+              const sh = extractContactSheetSpec(r.telemetry, r.run_name);
+              return (
+                <option key={r.run_id} value={r.run_id}>
+                  {r.is_ground_truth ? '★ ' : ''}
+                  {r.run_name} ({r.telemetry.model_name}
+                  {sh.usedContactSheet ? ` · ${sh.compactBadge}` : ''})
+                </option>
+              );
+            })}
           </select>
         </label>
 
@@ -189,12 +208,16 @@ function RunComparisonPanelComponent({
             value={candidateRun?.run_id ?? ''}
             onChange={(e) => setCandidateRunId(e.target.value)}
           >
-            {clip.runs.map((r) => (
-              <option key={r.run_id} value={r.run_id}>
-                {r.is_ground_truth ? '★ ' : ''}
-                {r.run_name} ({r.telemetry.model_name})
-              </option>
-            ))}
+            {clip.runs.map((r) => {
+              const sh = extractContactSheetSpec(r.telemetry, r.run_name);
+              return (
+                <option key={r.run_id} value={r.run_id}>
+                  {r.is_ground_truth ? '★ ' : ''}
+                  {r.run_name} ({r.telemetry.model_name}
+                  {sh.usedContactSheet ? ` · ${sh.compactBadge}` : ''})
+                </option>
+              );
+            })}
           </select>
         </label>
 
@@ -219,10 +242,11 @@ function RunComparisonPanelComponent({
       <div className="annotation-list">
         <div className="list-heading">
           <div>
-            <h2>All Stored Runs on {clip.id} — Multi-Model Labeling, Token &amp; Cost Matrix</h2>
+            <h2>All Stored Runs on {clip.id} — Multi-Model Labeling, Grid/FPS &amp; Cost Matrix</h2>
             <p>
-              Side-by-side execution metrics recorded across VLM zero-shot, SFT, and 9-stage
-              visuo-tactile agent runs.
+              Side-by-side execution metrics across single-pass VLM agents, Contact-Sheet grid &amp;
+              FPS ablations (2x3, 2x4, 2x6 · 1fps, 2fps, 3fps), LoRA SFT, and 9-stage visuo-tactile
+              multi-pass runs.
             </p>
           </div>
         </div>
@@ -233,7 +257,7 @@ function RunComparisonPanelComponent({
               <tr>
                 <th>Run Name</th>
                 <th>Paradigm / Model</th>
-                <th>Evidence &amp; Tactile</th>
+                <th>Contact Sheet &amp; Tactile</th>
                 <th>Subtasks / Actions</th>
                 <th>Images</th>
                 <th>Prompt + Out Tokens</th>
@@ -242,9 +266,10 @@ function RunComparisonPanelComponent({
             </thead>
             <tbody>
               {clip.runs.map((run) => {
-                const costHr =
-                  run.telemetry.cost_per_hour_usd ??
-                  run.telemetry.cost_per_minute_usd * 60;
+                const paradigmSpec = getParadigmBadgeSpec(run.telemetry.paradigm);
+                const modelInfo = resolveModelInfo(run.telemetry.model_name);
+                const sheetSpec = extractContactSheetSpec(run.telemetry, run.run_name);
+                const costSummary = resolveRunCostSummary(run.telemetry, clip.duration_s);
                 return (
                   <tr key={run.run_id}>
                     <td>
@@ -254,13 +279,21 @@ function RunComparisonPanelComponent({
                       </strong>
                     </td>
                     <td>
-                      {run.telemetry.paradigm} · <code>{run.telemetry.model_name}</code>
+                      <span className={`level-pill ${paradigmSpec.toneClass}`}>
+                        {run.telemetry.paradigm}
+                      </span>{' '}
+                      <code title={modelInfo?.displayName}>{run.telemetry.model_name}</code>
                     </td>
                     <td>
                       {run.telemetry.resolution_tier} ·{' '}
-                      {run.telemetry.used_contact_sheet
-                        ? `Sheet (${run.telemetry.contact_sheet_grid ?? '5x3'})`
-                        : 'Single Frames'}{' '}
+                      {sheetSpec.usedContactSheet ? (
+                        <>
+                          Sheet (<code>{sheetSpec.gridTag}</code>
+                          {sheetSpec.fpsTag ? ` @ ${sheetSpec.fpsTag}` : ''})
+                        </>
+                      ) : (
+                        sheetSpec.detailLabel
+                      )}{' '}
                       · tactile:{run.telemetry.tactile_mode}
                       {(run.telemetry.high_freq_frames_sampled ?? 0) > 0
                         ? ` · ${run.telemetry.high_freq_frames_sampled} HF`
@@ -274,8 +307,9 @@ function RunComparisonPanelComponent({
                       {run.telemetry.prompt_tokens.toLocaleString()} +{' '}
                       {run.telemetry.completion_tokens.toLocaleString()}
                     </td>
-                    <td>
-                      ${run.telemetry.estimated_cost_usd.toFixed(4)} (${costHr.toFixed(3)}/hr)
+                    <td title={costSummary.rateNote ?? undefined}>
+                      ${costSummary.estimatedCostUsd.toFixed(4)} ($
+                      {costSummary.costPerHourUsd.toFixed(3)}/hr)
                     </td>
                   </tr>
                 );

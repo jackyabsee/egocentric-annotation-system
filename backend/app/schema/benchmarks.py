@@ -26,6 +26,12 @@ class SegmentLevelMetrics(CamelAliasModel):
     f1At50: float = Field(..., alias="f1_at_50", ge=0.0, le=100.0)
     f1At75: float = Field(..., alias="f1_at_75", ge=0.0, le=100.0)
     semanticF1: float = Field(default=0.0, alias="semantic_f1", ge=0.0, le=100.0)
+    permissibleSubsegmentJaccard: float = Field(
+        default=0.0,
+        alias="permissible_subsegment_jaccard",
+        ge=0.0,
+        le=100.0,
+    )
     briefActionF1: float | None = Field(default=None, alias="brief_action_f1")
     mediumActionF1: float | None = Field(default=None, alias="medium_action_f1")
     sustainedActionF1: float | None = Field(default=None, alias="sustained_action_f1")

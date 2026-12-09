@@ -205,7 +205,9 @@ class PromptBuilder:
             "1. Describe only visually supported facts; list occlusions, out-of-frame actions, or "
             "unverified goal assumptions inside 'unknowns'.\n"
             "2. Identify all manipulated tools, containers, surfaces, and ingredients in 'objects' "
-            "using short lowercase slugs (e.g., 'knife', 'board', 'pan', 'plate').\n"
+            "using singular canonical lowercase slugs without trailing numeric suffixes for "
+            "repetitive lookalike items (e.g., 'snack_pack', 'shipping_carton', 'wooden_panel', "
+            "'screwdriver', 'knife', 'board').\n"
             "Return strict JSON matching schema:\n"
             '{"title": str, "observedActivity": str, "inferredGoal": str, '
             '"visibleOutcome": str, "taskSuccess": "unknown"|"yes"|"partial"|"no", '
@@ -353,9 +355,10 @@ class PromptBuilder:
             "Rules:\n"
             f"1. Refine every start_s and end_s within [{windowStartSec:.3f}, {windowEndSec:.3f}] "
             "to match exact physical contact onset/offset and tool-stroke transitions.\n"
-            "2. Use filtered 2x11 tactile contact evidence (if provided) to resolve visual "
+            "2. Use filtered/calibrated 2x11 tactile contact evidence (if provided) to resolve visual "
             "self-occlusion, recover lateral finger-edge contacts, and disambiguate 'left', "
-            "'right', 'both', or concurrent overlapping bimanual roles.\n"
+            "'right', 'both', or concurrent overlapping bimanual roles—always preserve sustained "
+            "'both' bimanual holds against brief single-hand palmar pressure dips.\n"
             "3. Map every action verb to the controlled verb vocabulary.\n"
             "Return strict JSON:\n"
             '{"actions": [{"start_s": float, "end_s": float, "label": str, "verb": str, '

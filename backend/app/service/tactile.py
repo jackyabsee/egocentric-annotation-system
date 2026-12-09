@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from app.repository.storage import ClipRepository, TactileRepository
-from app.schema.annotations import AnnotationRunPayload, ClipRecord, HandSide, TactileMode
+from app.schema.annotations import AnnotationRunPayload, ClipRecord, HandSide, SegmentSpan, TactileMode
 from app.schema.tactile import (
     ADC_MAX_VALUE,
     DEFAULT_TAXEL_LAYOUT,
@@ -40,6 +40,17 @@ FUSION_ALPHA = 3.20
 FUSION_U_REF = 4000.0
 FUSION_BETA = 2.15
 FUSION_GAMMA = 1.45
+
+# Step 2 Calibrated Real-Glove Visuo-Tactile Debouncing & Bimanual Hold Stabilization:
+# Taxels 8..10 correspond to palm_thenar, palm_center, palm_hypothenar in DEFAULT_TAXEL_LAYOUT.
+PALM_TAXEL_START_INDEX = 8
+PALM_TAXEL_WEIGHT = 0.45
+HYSTERESIS_ON_THRESHOLD = 0.60
+HYSTERESIS_OFF_THRESHOLD = 0.42
+BIMANUAL_GAP_BRIDGE_SECONDS = 0.50
+MIN_CALIBRATED_BOUT_SECONDS = 0.35
+BIMANUAL_BOTH_COVERAGE_MIN = 0.25
+BIMANUAL_OTHER_HAND_COVERAGE_MIN = 0.40
 
 LATERAL_PRONE_VERBS: frozenset[str] = frozenset(
     {"cut", "slice", "chop", "wipe", "sweep", "clear", "hold", "carry", "stir", "adjust"}
@@ -245,11 +256,12 @@ class TactileSignalService:
         if stream is None:
             return "", []
 
-        sourceBouts = (
-            stream.rawContactBouts
-            if tactileMode == "raw"
-            else stream.filteredContactBouts
-        )
+        if tactileMode == "raw":
+            sourceBouts = stream.rawContactBouts
+        elif tactileMode == "calibrated":
+            sourceBouts = self.extractCalibratedContactBouts(stream)
+        else:
+            sourceBouts = stream.filteredContactBouts
         overlapping = [
             b
             for b in sourceBouts
@@ -267,13 +279,21 @@ class TactileSignalService:
             for b in overlapping
         ]
 
-        modeHeader = (
-            "Wearable 2x11 Glove Telemetry (RAW unfiltered ADC threshold >= 2200; "
-            "may include finger-flexion crosstalk spikes or miss lateral finger-edge grasps):"
-            if tactileMode == "raw"
-            else "Wearable 2x11 Glove Telemetry (ARTIFACT-FILTERED: rolling Q0.15 detrended + "
-            "free-space flexion gate + lateral blind-spot visuo-kinematic recovery):"
-        )
+        if tactileMode == "raw":
+            modeHeader = (
+                "Wearable 2x11 Glove Telemetry (RAW unfiltered ADC threshold >= 2200; "
+                "may include finger-flexion crosstalk spikes or miss lateral finger-edge grasps):"
+            )
+        elif tactileMode == "calibrated":
+            modeHeader = (
+                "Wearable 2x11 Glove Telemetry (CALIBRATED: palm-downweighted hysteresis "
+                "debouncing + bimanual-hold preservation; preserve continuous 'both' holds across brief dips):"
+            )
+        else:
+            modeHeader = (
+                "Wearable 2x11 Glove Telemetry (ARTIFACT-FILTERED: rolling Q0.15 detrended + "
+                "free-space flexion gate + lateral blind-spot visuo-kinematic recovery):"
+            )
         if not boutDicts:
             return f"{modeHeader}\n- No sustained hand-object contact bouts detected in this window.", []
 
@@ -300,12 +320,17 @@ class TactileSignalService:
         if stream is None or not stream.samples:
             return "", []
 
-        winSamples = [
-            s
-            for s in stream.samples
+        calibratedMasks: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None = (
+            self.computeCalibratedActivityMasks(stream)
+            if tactileMode == "calibrated"
+            else None
+        )
+        winIndices = [
+            idx
+            for idx, s in enumerate(stream.samples)
             if (windowStartSec - 0.5) <= s.timeSeconds <= (windowEndSec + 0.5)
         ]
-        if not winSamples:
+        if not winIndices:
             return "", []
 
         transitions: list[dict[str, object]] = []
@@ -315,17 +340,23 @@ class TactileSignalService:
         ]
         for handSide in ("left", "right"):
             prevActive: bool | None = None
-            for s in winSamples:
-                isActive = (
-                    (s.leftFilteredActive if tactileMode == "filtered" else s.leftRawActive)
-                    if handSide == "left"
-                    else (s.rightFilteredActive if tactileMode == "filtered" else s.rightRawActive)
-                )
-                prob = s.leftContactProb if handSide == "left" else s.rightContactProb
+            for idx in winIndices:
+                s = stream.samples[idx]
+                if calibratedMasks is not None:
+                    _, leftOn, rightOn, leftProb, rightProb = calibratedMasks
+                    isActive = bool(leftOn[idx] if handSide == "left" else rightOn[idx])
+                    prob = float(leftProb[idx] if handSide == "left" else rightProb[idx])
+                else:
+                    isActive = (
+                        (s.leftFilteredActive if tactileMode == "filtered" else s.leftRawActive)
+                        if handSide == "left"
+                        else (s.rightFilteredActive if tactileMode == "filtered" else s.rightRawActive)
+                    )
+                    prob = s.leftContactProb if handSide == "left" else s.rightContactProb
                 adcVec = (
-                    (s.leftFilteredAdc if tactileMode == "filtered" else s.leftRawAdc)
+                    (s.leftFilteredAdc if tactileMode in ("filtered", "calibrated") else s.leftRawAdc)
                     if handSide == "left"
-                    else (s.rightFilteredAdc if tactileMode == "filtered" else s.rightRawAdc)
+                    else (s.rightFilteredAdc if tactileMode in ("filtered", "calibrated") else s.rightRawAdc)
                 )
                 domIdx = int(np.argmax(adcVec)) if adcVec else 0
                 domTaxel = DEFAULT_TAXEL_LAYOUT[domIdx].taxelName
@@ -630,6 +661,239 @@ class TactileSignalService:
                 )
             )
         return [b for b in bouts if (b.endSeconds - b.startSeconds) >= stepSec * 0.9]
+
+    @staticmethod
+    def _applyHysteresisAndDebounce(
+        probs: np.ndarray,
+        stepSec: float,
+        onThresh: float = HYSTERESIS_ON_THRESHOLD,
+        offThresh: float = HYSTERESIS_OFF_THRESHOLD,
+        gapBridgeSeconds: float = BIMANUAL_GAP_BRIDGE_SECONDS,
+        minBoutSeconds: float = MIN_CALIBRATED_BOUT_SECONDS,
+    ) -> np.ndarray:
+        """Apply dual-threshold hysteresis, short-gap bridging, and transient spike suppression."""
+        n = len(probs)
+        state = np.zeros(n, dtype=bool)
+        if n == 0:
+            return state
+
+        on = False
+        for idx, prob in enumerate(probs):
+            if not on and prob >= onThresh:
+                on = True
+            elif on and prob < offThresh:
+                on = False
+            state[idx] = on
+
+        safeStep = max(0.05, stepSec)
+        maxGapTicks = int(round(gapBridgeSeconds / safeStep))
+        if maxGapTicks > 0:
+            i = 0
+            while i < n:
+                if not state[i]:
+                    j = i
+                    while j < n and not state[j]:
+                        j += 1
+                    if i > 0 and j < n and (j - i) <= maxGapTicks:
+                        state[i:j] = True
+                    i = j
+                else:
+                    i += 1
+
+        minOnTicks = int(round(minBoutSeconds / safeStep))
+        if minOnTicks > 1:
+            i = 0
+            while i < n:
+                if state[i]:
+                    j = i
+                    while j < n and state[j]:
+                        j += 1
+                    if (j - i) < minOnTicks:
+                        state[i:j] = False
+                    i = j
+                else:
+                    i += 1
+
+        return state
+
+    @staticmethod
+    def computeCalibratedActivityMasks(
+        stream: TactileStreamRecord,
+        palmWeight: float = PALM_TAXEL_WEIGHT,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        """Compute palm-downweighted calibrated contact probabilities and hysteresis masks."""
+        samples = stream.samples
+        if not samples:
+            emptyF = np.zeros(0, dtype=np.float64)
+            emptyB = np.zeros(0, dtype=bool)
+            return emptyF, emptyB, emptyB.copy(), emptyF.copy(), emptyF.copy()
+
+        n = len(samples)
+        times = np.array([s.timeSeconds for s in samples], dtype=np.float64)
+        stepSec = (
+            float(times[-1] - times[0]) / max(1, n - 1)
+            if n > 1
+            else 1.0 / max(1.0, stream.sampleRateHz)
+        )
+        leftProb = np.zeros(n, dtype=np.float64)
+        rightProb = np.zeros(n, dtype=np.float64)
+
+        for idx, s in enumerate(samples):
+            lf = np.asarray(s.leftFilteredAdc, dtype=np.float64)
+            rf = np.asarray(s.rightFilteredAdc, dtype=np.float64)
+            lEff = max(
+                float(lf[:PALM_TAXEL_START_INDEX].max()),
+                palmWeight * float(lf[PALM_TAXEL_START_INDEX:].max()),
+            )
+            rEff = max(
+                float(rf[:PALM_TAXEL_START_INDEX].max()),
+                palmWeight * float(rf[PALM_TAXEL_START_INDEX:].max()),
+            )
+            lLogit = (
+                LOGIT_BIAS
+                + FUSION_ALPHA * min(2.0, lEff / FUSION_U_REF)
+                + FUSION_BETA * s.leftVisualOverlap
+                + FUSION_GAMMA * math.exp(-s.leftWristSpeed)
+            )
+            rLogit = (
+                LOGIT_BIAS
+                + FUSION_ALPHA * min(2.0, rEff / FUSION_U_REF)
+                + FUSION_BETA * s.rightVisualOverlap
+                + FUSION_GAMMA * math.exp(-s.rightWristSpeed)
+            )
+            leftProb[idx] = 1.0 / (1.0 + math.exp(-lLogit))
+            rightProb[idx] = 1.0 / (1.0 + math.exp(-rLogit))
+
+        leftOn = TactileSignalService._applyHysteresisAndDebounce(leftProb, stepSec)
+        rightOn = TactileSignalService._applyHysteresisAndDebounce(rightProb, stepSec)
+        return times, leftOn, rightOn, leftProb, rightProb
+
+    @staticmethod
+    def extractCalibratedContactBouts(stream: TactileStreamRecord) -> list[TactileContactBout]:
+        """Group palm-downweighted hysteresis-debounced contact states into clean bouts."""
+        samples = stream.samples
+        if not samples:
+            return []
+
+        times, leftOn, rightOn, leftProb, rightProb = (
+            TactileSignalService.computeCalibratedActivityMasks(stream)
+        )
+        n = len(samples)
+        stepSec = (
+            float(times[-1] - times[0]) / max(1, n - 1)
+            if n > 1
+            else 1.0 / max(1.0, stream.sampleRateHz)
+        )
+
+        bouts: list[TactileContactBout] = []
+        runIndices: list[int] = []
+        currentHand: HandSide = "unknown"
+
+        def flushBout(indices: list[int], hand: HandSide) -> None:
+            taxelTotals = np.zeros(TAXELS_PER_HAND, dtype=np.float64)
+            peakAdc = 0.0
+            probs: list[float] = []
+            for idx in indices:
+                s = samples[idx]
+                if hand in ("left", "both"):
+                    vecL = np.asarray(s.leftFilteredAdc, dtype=np.float64)
+                    weightedL = vecL.copy()
+                    weightedL[PALM_TAXEL_START_INDEX:] *= PALM_TAXEL_WEIGHT
+                    taxelTotals += weightedL
+                    peakAdc = max(peakAdc, float(vecL.max()))
+                    probs.append(float(leftProb[idx]))
+                if hand in ("right", "both"):
+                    vecR = np.asarray(s.rightFilteredAdc, dtype=np.float64)
+                    weightedR = vecR.copy()
+                    weightedR[PALM_TAXEL_START_INDEX:] *= PALM_TAXEL_WEIGHT
+                    taxelTotals += weightedR
+                    peakAdc = max(peakAdc, float(vecR.max()))
+                    probs.append(float(rightProb[idx]))
+
+            domIdx = int(np.argmax(taxelTotals))
+            bouts.append(
+                TactileContactBout(
+                    hand=hand,
+                    startSeconds=samples[indices[0]].timeSeconds,
+                    endSeconds=round(samples[indices[-1]].timeSeconds + stepSec, 4),
+                    peakAdc=round(peakAdc, 1),
+                    meanConfidence=round(float(np.mean(probs)) if probs else 0.5, 4),
+                    dominantTaxel=DEFAULT_TAXEL_LAYOUT[domIdx].taxelName,
+                )
+            )
+
+        for idx in range(n):
+            lOn = bool(leftOn[idx])
+            rOn = bool(rightOn[idx])
+            if lOn and rOn:
+                hState: HandSide = "both"
+            elif lOn:
+                hState = "left"
+            elif rOn:
+                hState = "right"
+            else:
+                hState = "unknown"
+
+            if hState == "unknown":
+                if runIndices and currentHand != "unknown":
+                    flushBout(runIndices, currentHand)
+                runIndices = []
+                currentHand = "unknown"
+            elif hState == currentHand:
+                runIndices.append(idx)
+            else:
+                if runIndices and currentHand != "unknown":
+                    flushBout(runIndices, currentHand)
+                runIndices = [idx]
+                currentHand = hState
+
+        if runIndices and currentHand != "unknown":
+            flushBout(runIndices, currentHand)
+
+        return [b for b in bouts if (b.endSeconds - b.startSeconds) >= stepSec * 0.9]
+
+    @staticmethod
+    def stabilizeBimanualActions(
+        stream: TactileStreamRecord,
+        actions: list[SegmentSpan],
+    ) -> tuple[list[SegmentSpan], int]:
+        """Promote single-hand spans to 'both' on bilateral glove contact while never demoting 'both'."""
+        if not actions or not stream.samples:
+            return actions, 0
+
+        times, leftOn, rightOn, _, _ = TactileSignalService.computeCalibratedActivityMasks(stream)
+        updated: list[SegmentSpan] = []
+        promotedCount = 0
+
+        for act in actions:
+            if act.hands in ("left", "right"):
+                mask = (times >= act.startSeconds) & (times <= act.endSeconds)
+                if int(mask.sum()) >= 3:
+                    bothCov = float(np.mean(leftOn[mask] & rightOn[mask]))
+                    oppositeSide = "right" if act.hands == "left" else "left"
+                    otherCov = float(
+                        np.mean(rightOn[mask] if act.hands == "left" else leftOn[mask])
+                    )
+                    if (
+                        bothCov >= BIMANUAL_BOTH_COVERAGE_MIN
+                        or otherCov >= BIMANUAL_OTHER_HAND_COVERAGE_MIN
+                    ):
+                        newHandRoles = dict(act.handRoles or {})
+                        if oppositeSide not in newHandRoles:
+                            newHandRoles[oppositeSide] = "Bilateral glove contact stabilized"
+                        updated.append(
+                            act.model_copy(
+                                update={
+                                    "hands": "both",
+                                    "handRoles": newHandRoles,
+                                }
+                            )
+                        )
+                        promotedCount += 1
+                        continue
+            updated.append(act)
+
+        return updated, promotedCount
 
     @staticmethod
     def _summarizeBout(

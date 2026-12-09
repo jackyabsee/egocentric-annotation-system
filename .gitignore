@@ -44,6 +44,7 @@ runs/
 *.m4v
 *.bag
 *.mcap
+*.cczip
 *.h5
 *.hdf5
 *.npz

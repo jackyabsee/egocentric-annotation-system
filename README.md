@@ -8,22 +8,22 @@
 
 ## 1. Overview & Architecture
 
-This repository implements an end-to-end hierarchical video annotation, `2x11` wearable tactile synchronization & two-stage noise filtering, 9-stage localized high-frequency refinement, Human-in-the-Loop (HITL) review, `Qwen2.5-VL` LoRA SFT dataset generation, in-the-wild scene generalization validation, and multi-model cost–accuracy benchmarking platform fully compatible with `ego-atlas v0.3.0` (*The Robotics Stack*).
+This repository implements an end-to-end hierarchical video annotation, `2x11` wearable tactile synchronization & calibrated noise filtering, 9-stage localized high-frequency refinement, GT-blind Uncertainty Gate & Selective Human-in-the-Loop (HITL) review (`backend/app/service/hitl.py`), `Qwen2.5-VL` / `Qwen3-VL` LoRA SFT & vLLM Colab workflows (`notebooks/`), in-the-wild scene generalization validation, and multi-model cost–accuracy benchmarking platform fully compatible with `ego-atlas v0.3.0` (*The Robotics Stack*).
 
 ### 9-Stage Visuo-Tactile Annotation Workflow
 1. **Hash Verification**: Cryptographic SHA-256 container integrity verification (`VideoIngestionService.verifyVideoHash`).
 2. **Time Sync & Sampling**: Container PTS diagnostics and coarse `640x360` observation frame extraction.
-3. **Contact-Sheet Stitching**: Timestamped `5x3` composite Contact Sheets for low-cost primary visual compression.
-4. **Frames + Filtered Tactile**: Synchronized `2x11` wearable glove telemetry with rolling `Q0.15` baseline detrending, Stage-1 free-space flexion crosstalk suppression, and Stage-2 lateral blind-spot recovery.
+3. **Contact-Sheet Stitching**: Multi-grid (`2x6`, `3x4`, `5x3`) timestamped composite Contact Sheets for low-cost primary visual compression (with high-resolution `2x6` grids used for calibrated multi-scene annotation).
+4. **Frames + Filtered Tactile**: Synchronized `2x11` wearable glove telemetry with calibrated onset/release hysteresis (`on/off` thresholds), rolling `Q0.15` baseline detrending, Stage-1 free-space flexion crosstalk suppression, and Stage-2 lateral blind-spot recovery.
 5. **Primary Annotation**: Content-driven Pass 1 overview/object discovery, Pass 2 macro subtask partitioning, and Pass 3 bimanual action extraction (`left`, `right`, `both`, and concurrent `OVERLAP`).
-6. **Local Review**: Automatic flagging of uncertain boundaries, brief `< 2s` actions, unknown hand roles, or visual-tactile discrepancies.
+6. **Local Review**: Automatic flagging of uncertain boundaries, brief `< 2s` actions, unknown hand roles, or visual-tactile discrepancies, complemented by GT-blind Uncertainty Gate risk scoring for Selective HITL routing.
 7. **High-Freq Sampling**: Localized `10 fps` frame extraction strictly around Local Review windows (`assets/frames/<clip_id>/highfreq_<res>/`).
 8. **Temporal Refinement**: High-frequency visuo-tactile boundary refinement (`basis="high_freq_visuo_tactile_refinement"`) and occluded hand disambiguation.
-9. **Final Annotation**: Controlled verb normalization, deterministic 6-rule TRS invariant repair, and multi-run SQLite persistence.
+9. **Final Annotation**: Controlled verb normalization, Stage 9 canonical object-slug unification, deterministic 6-rule TRS invariant repair, and multi-run SQLite persistence.
 
 ### Core Architectural Decisions
-1. **Strict CLI vs. Web Boundary**: All automated model execution (`Gemini`, `Qwen2.5-VL`, `9-Stage Agent`), tactile stream synthesis/alignment, SFT dataset preparation, and batch benchmarking run strictly inside standalone Python CLI scripts (`backend/cli/`). The **FastAPI Backend + React 18 TypeScript Workbench** are dedicated exclusively to visualization, coupled-boundary HITL editing, side-by-side comparison, palmar tactile inspection, scene generalization, and benchmark analytics.
-2. **Side-by-Side Multi-Run Storage**: Each `ClipRecord` in SQLite (`data/annotations.sqlite3`) stores multiple `AnnotationRunPayload` versions side-by-side across model families (`Qwen2.5-VL`, `Gemini 2.5/3.0/3.5/3.1`), paradigms (`vlm-zero-shot`, `qwen-vl-sft`, `agent-multi-pass`, `manual`), and tactile modes (`none`, `raw`, `filtered`).
+1. **Strict CLI vs. Web Boundary**: All automated model execution (`Gemini`, `Qwen2.5-VL`, `Qwen3-VL`, `9-Stage Agent`), tactile stream synthesis/alignment, SFT dataset preparation, and batch benchmarking run strictly inside standalone Python CLI scripts (`backend/cli/`). The **FastAPI Backend + React 18 TypeScript Workbench** are dedicated exclusively to visualization, coupled-boundary HITL editing, side-by-side comparison, palmar tactile inspection, scene generalization, and benchmark analytics.
+2. **Side-by-Side Multi-Run Storage**: Each `ClipRecord` in SQLite (`data/annotations.sqlite3`) stores multiple `AnnotationRunPayload` versions side-by-side across model families (`Qwen2.5-VL`, `Qwen3-VL`, `Gemini 2.5/3.0/3.1`), paradigms (`vlm-zero-shot`, `qwen-vl-sft`, `agent-multi-pass`, `manual`), and tactile modes (`none`, `raw`, `filtered`).
 3. **100% Content-Driven Hierarchical Intervals (TRS-First)**: Following *The Robotics Stack* (`ego-atlas v0.3.0`), semantic `subtasks[]` and `actions[]` spans are **never** partitioned into fixed frame or fixed second buckets. Variable-duration actions range from brief `< 2 s` regrips to sustained `> 20 s` strokes with concurrent bimanual overlaps.
 
 ---
@@ -48,19 +48,22 @@ egocentric-annotation-system/
 ├── start-workbench.ps1                 # One-command launcher for FastAPI + Vite UI
 ├── data/
 │   ├── annotations.sqlite3             # Multi-run clip, tactile, and benchmark store
-│   ├── assets/{frames,sheets}/         # Cached PTS-stamped JPEG frames & 5x3 Contact Sheets
+│   ├── assets/{frames,sheets}/         # Cached PTS-stamped JPEG frames & multi-grid Contact Sheets
 │   ├── exports/                        # Exported ego-atlas JSON/CSV & benchmark CSV/MD/LaTeX
 │   └── sft_qwen2_5_vl/                 # Scene-disjoint Qwen2.5-VL ChatML JSONL + LoRA YAML
+├── notebooks/
+│   ├── 01_colab_qwen3_vl_vllm_server.ipynb  # Colab vLLM OpenAI-compatible inference server
+│   └── 02_colab_qwen_vl_lora_sft.ipynb      # Colab LLaMA-Factory QLoRA SFT training & export
 ├── backend/
 │   ├── requirements.txt
 │   ├── app/
 │   │   ├── api/                        # Layer 1: Request parsing & response routers (clips, tactile, benchmarks)
-│   │   ├── service/                    # Layer 2: Business logic (ingestion, validator, orchestrator, tactile, sft, benchmark)
+│   │   ├── service/                    # Layer 2: Business logic (ingestion, validator, orchestrator, tactile, hitl, sft, benchmark)
 │   │   ├── repository/                 # Layer 3: SQLAlchemy persistence (ClipRepository, TactileRepository, BenchmarkRepository)
 │   │   ├── schema/                     # Layer 4: Pydantic v2 models (annotations, prompts, tactile, benchmarks)
 │   │   └── model/                      # Layer 5: ORM table definitions (clips, annotation_runs, tactile_streams, benchmark_suites)
-│   ├── cli/                            # Standalone CLI pipelines (ingest, annotate, tactile, benchmark, prepare_sft, run_matrix)
-│   └── tests/                          # Automated pytest suite (Phases 1–7)
+│   ├── cli/                            # Standalone CLI pipelines (ingest, ingest_cczip, prepare_venue_clip, prepare_tactile_sheets, annotate, tactile, benchmark, prepare_sft, pack_sft_colab, eval_qwen_val12, run_matrix, run_step2_calibrated_ablation, run_step3_hitl_audit, track_agent_billing)
+│   └── tests/                          # Automated pytest suite (Phases 1–8 & Benchmarks)
 └── frontend/
     └── src/
         ├── components/                 # Single-responsibility PascalCase React functional components
@@ -117,7 +120,7 @@ Run all CLI commands from `egocentric-annotation-system/backend`:
   --annotations ..\..\trs_annotations.json `
   --data-js ..\..\trs_data.js
 
-# Ingest local MP4 with SHA-256, PTS diagnostics, 640x360 observation frames, and 5x3 Contact Sheets
+# Ingest local MP4 with SHA-256, PTS diagnostics, 640x360 observation frames, and multi-grid Contact Sheets
 .\.venv\Scripts\python.exe cli/ingest.py ingest-video `
   --video "..\..\Video\Sample video 1.mp4" `
   --clip-id S1 `
@@ -166,4 +169,29 @@ Run all CLI commands from `egocentric-annotation-system/backend`:
   --match-mode llm_judge `
   --export-scene-generalization `
   --export-prefix ..\data\exports\s1_model_comparison
+```
+
+### 5.6 Calibrated Real-Glove Ablation & Stage 9 Canonicalization
+```powershell
+# Reproducible paired ablation across visuo-tactile and vision-only clips with Stage 9 object unification
+.\.venv\Scripts\python.exe cli/run_step2_calibrated_ablation.py
+```
+
+### 5.7 GT-Blind Uncertainty Gate & Selective HITL Audit
+```powershell
+# Score span risk without Ground Truth access and evaluate selective HITL review budgets (0%–100%)
+.\.venv\Scripts\python.exe cli/run_step3_hitl_audit.py
+```
+
+### 5.8 Colab QLoRA SFT Packaging & Val-12 Evaluation (`notebooks/`)
+```powershell
+# 1. Package scene-disjoint Qwen-VL SFT splits and referenced Contact Sheets into a Colab zip
+.\.venv\Scripts\python.exe cli/pack_sft_colab.py
+
+# 2. Train LoRA adapter in Google Colab via notebooks/02_colab_qwen_vl_lora_sft.ipynb
+# 3. Serve base + LoRA models via notebooks/01_colab_qwen3_vl_vllm_server.ipynb, then evaluate on 12 val clips:
+.\.venv\Scripts\python.exe cli/eval_qwen_val12.py `
+  --base-url https://<your-vllm-tunnel>/v1 `
+  --base-model qwen2.5-vl-7b `
+  --lora-model qwen2.5-vl-7b-ego-lora
 ```

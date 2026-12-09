@@ -276,13 +276,13 @@ function TactileGlovePanelComponent({
   if (!stream || !activeSample) {
     return (
       <div className="panel empty-sheets-box">
-        <h2>No 2x11 Tactile Stream Attached to Clip {clip.id}</h2>
+        <h2>No 2x11 Hardware Tactile Stream Attached to Clip {clip.id}</h2>
         <p className="muted">
-          Align a hardware CSV/JSON glove log or synthesize a physics-grounded 2x11 ADC tactile
-          stream via the standalone Python CLI:
+          Vision-only clips (S1–S25) intentionally omit simulated glove signals. To attach a real
+          synchronized 2x11 ADC hardware CSV/JSON log, run the ingestion CLI:
         </p>
         <pre className="cli-snippet">
-          {`python cli/tactile.py synthesize --clip-id ${clip.id} --sample-rate-hz 10`}
+          {`python cli/tactile.py ingest --clip-id ${clip.id} --log <hardware_log_path>`}
         </pre>
         <button type="button" className="secondary" onClick={() => void reloadStream()}>
           Refresh Tactile Store

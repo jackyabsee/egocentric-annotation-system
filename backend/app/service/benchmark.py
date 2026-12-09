@@ -82,6 +82,295 @@ VERB_TO_FAMILY: dict[str, int] = {
 }
 
 SCENE_CATEGORY_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (
+        "Renovation Plumbing & Electrical",
+        (
+            "ppr",
+            "pipe cutter",
+            "pipe_cutter",
+            "heat_welder",
+            "fusion welder",
+            "fusion_welder",
+            "conduit",
+            "ball valve",
+            "ball_valve",
+            "masonry",
+            "wall channel",
+            "wall_channel",
+            "wall groove",
+            "wall_groove",
+            "manifold",
+        ),
+    ),
+    (
+        "Lab & Electronics Debugging",
+        (
+            "pipette",
+            "dropper",
+            "burette",
+            "test tube",
+            "test_tube",
+            "volumetric flask",
+            "volumetric_flask",
+            "conical flask",
+            "conical_flask",
+            "reagent",
+            "titrat",
+            "analytical balance",
+            "analytical_balance",
+            "desiccator",
+            "forceps",
+            "beaker",
+            "lab bench",
+            "lab_bench",
+        ),
+    ),
+    (
+        "Baking & Cake Making",
+        (
+            "dough",
+            "baking tray",
+            "baking_tray",
+            "proofing",
+            "parchment",
+            "sponge cake",
+            "sponge_cake",
+            "turntable",
+            "cake layer",
+            "cake_layer",
+            "cake board",
+            "cake_board",
+            "cake tin",
+            "cake_tin",
+            "piping bag",
+            "piping_bag",
+            "icing",
+            "frosting",
+            "crumble",
+        ),
+    ),
+    (
+        "Appliance, Digital & E-Bike Repair",
+        (
+            "e-bike",
+            "ebike",
+            "fairing",
+            "footboard",
+            "footwell",
+            "battery compartment",
+            "battery_compartment",
+            "carburetor",
+            "linkage",
+            "needle pliers",
+            "needle_pliers",
+            "socket wrench",
+            "socket_wrench",
+            "multimeter",
+            "power supply",
+            "power_supply",
+            "pcb",
+            "induction cooker base",
+            "housing fasteners",
+            "housing_screws",
+            "work_basin",
+        ),
+    ),
+    (
+        "Floristry & Potted Plants",
+        (
+            "floral foam",
+            "floral_foam",
+            "foam knife",
+            "foam_knife",
+            "floral scissors",
+            "floral_scissors",
+            "carnation",
+            "flower pot",
+            "flower_pot",
+            "flower vase",
+            "flower_vase",
+            "pink_flowers",
+            "bouquet",
+            "guard petals",
+            "spray stem",
+        ),
+    ),
+    (
+        "Gardening & Seedling Care",
+        (
+            "areca palm",
+            "potted_palm",
+            "palm frond",
+            "palm_frond",
+            "palm cane",
+            "palm crown",
+            "pruning shears",
+            "pruning_shears",
+            "nursery",
+            "dry_sheath",
+            "tree pot",
+            "tree_pot",
+            "ribbed pot",
+            "ribbed_pot",
+            "foliage_cuttings",
+            "tree canopy",
+            "canopy_foliage",
+            "hand hoe",
+            "hand_hoe",
+            "potting soil",
+            "potting_soil",
+            "greenhouse",
+            "seedling",
+        ),
+    ),
+    (
+        "Furniture Repair & Assembly",
+        (
+            "wooden panel",
+            "wooden_panel",
+            "narrow panel",
+            "narrow_panel",
+            "pet_panel",
+            "cabinet panel",
+            "concealed hinge",
+            "concealed_hinge",
+            "cup hinge",
+            "hinge_screw",
+            "framed wooden door",
+            "framed_wooden_door",
+            "drawer frame",
+            "drawer_frame",
+            "drawer box",
+            "drawer_bottom",
+            "wooden rail",
+            "wooden_rail",
+            "wooden side panel",
+            "wooden_side_panel",
+            "edge-banding",
+            "pallet stack",
+            "pallet_stack",
+            "roller conveyor",
+            "cam-lock",
+        ),
+    ),
+    (
+        "Home Kitchen & Cooking",
+        (
+            "noodle",
+            "electric griddle",
+            "electric_griddle",
+            "prep counter",
+            "prep_counter",
+            "sink cabinet",
+            "sink_cabinet",
+            "degreaser",
+            "cooking chopsticks",
+            "cooking_chopsticks",
+            "iron wok",
+            "iron_wok",
+            "wok ladle",
+            "wok_ladle",
+            "prep table",
+            "prep_table",
+            "rice basin",
+            "rice_basin",
+            "aromatics",
+            "heat cloth",
+            "heat_cloth",
+            "shredded greens",
+            "shredded_greens",
+            "wok_spatula",
+            "thermal flask",
+            "thermal_flask",
+            "serving_plate",
+        ),
+    ),
+    (
+        "Home Tidying & Laundry",
+        (
+            "jacket cuffs",
+            "jacket_cuff",
+            "clothes pole",
+            "clothes_pole",
+            "overhead rack",
+            "overhead_rack",
+            "lower rack",
+            "lower_rack",
+            "laundry basket",
+            "laundry_basket",
+            "patterned mat",
+            "patterned_mat",
+            "cleaning wipe",
+            "cleaning_wipe",
+            "cleaning paste",
+            "paper towel",
+            "paper_towel",
+            "sock pair",
+            "sock_pair",
+            "briefs",
+            "clothes_hanger",
+            "wardrobe rod",
+            "wardrobe_rod",
+            "wardrobe drawer",
+            "wardrobe_drawer",
+            "second_wardrobe",
+            "coat rack",
+            "coat_rack",
+        ),
+    ),
+    (
+        "Snack Shop & Retail Shelving",
+        (
+            "snack",
+            "shelves area",
+            "shelves_area",
+            "retail shelf",
+            "retail_shelf",
+            "display shelf",
+            "display_shelf",
+            "price tag",
+            "price_tag",
+            "expiry",
+            "restock",
+            "merchandise",
+            "snack_pack",
+            "beverage_bottle",
+            "aisle",
+        ),
+    ),
+    (
+        "Two-wheeler Maintenance & Inspection",
+        (
+            "vehicle inspection",
+            "vehicle cleaning",
+            "two-wheeler",
+            "two_wheeler",
+            "scooter",
+            "motorcycle",
+            "handlebar",
+            "brake lever",
+            "brake_lever",
+            "kickstand",
+            "tire_valve",
+            "front_wheel",
+            "rear_wheel",
+        ),
+    ),
+    (
+        "Community Space & Facility Care",
+        (
+            "bulletin board",
+            "bulletin_board",
+            "event venue",
+            "event_venue",
+            "landscaping",
+            "shrub",
+            "hedge",
+            "community space",
+            "poster",
+            "clutter",
+        ),
+    ),
     ("Balcony Drying Rack", ("balcony", "drying rack", "hanger", "clip", "socks")),
     ("Dining & Counter Cleanup", ("dining", "counter", "wipe", "sweep", "floor", "plate", "bowl")),
     ("Laundry Basin Handling", ("washing machine", "washer", "basin", "soak", "wring", "laundry")),
@@ -91,6 +380,289 @@ SCENE_CATEGORY_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 SpanSemanticKey = tuple[str, str, str | None, str, tuple[str, ...], str | None, str | None]
+
+NON_VERB_ING_NOUNS: frozenset[str] = frozenset(
+    {
+        "bedding",
+        "building",
+        "ceiling",
+        "clothing",
+        "coating",
+        "dressing",
+        "evening",
+        "flooring",
+        "frosting",
+        "icing",
+        "landing",
+        "morning",
+        "pudding",
+        "railing",
+        "stuffing",
+    }
+)
+
+IRREGULAR_VERB_STEMS: dict[str, str] = {
+    "carried": "carry",
+    "carries": "carry",
+    "cut": "cut",
+    "drawn": "draw",
+    "drew": "draw",
+    "dried": "dry",
+    "dries": "dry",
+    "fried": "fry",
+    "fries": "fry",
+    "held": "hold",
+    "hung": "hang",
+    "kept": "keep",
+    "laid": "place",
+    "put": "put",
+    "set": "set",
+    "shook": "stir",
+    "shut": "close",
+    "swept": "sweep",
+    "taken": "take",
+    "took": "take",
+    "wrung": "wring",
+}
+
+IRREGULAR_SINGULAR_NOUNS: dict[str, str] = {
+    "berries": "berry",
+    "clothes": "cloth",
+    "glasses": "glass",
+    "halves": "half",
+    "knives": "knife",
+    "leaves": "leaf",
+    "loaves": "loaf",
+    "potatoes": "potato",
+    "shelves": "shelf",
+    "tomatoes": "tomato",
+}
+
+ANTONYM_CANON_VERBS: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("acquire", "drop"),
+        ("drop", "acquire"),
+        ("draw", "adjust"),
+        ("adjust", "draw"),
+    }
+)
+
+
+@lru_cache(maxsize=8192)
+def _deinflectVerbWord(word: str) -> str:
+    """Normalize English verb inflections (-ing, -ed, -es, -s) into base action verbs."""
+    w = word.strip().lower()
+    if not w or w in NON_VERB_ING_NOUNS:
+        return w
+    if w in VERB_TO_CANONICAL or w in VERB_TO_FAMILY:
+        return w
+    if w in IRREGULAR_VERB_STEMS:
+        return IRREGULAR_VERB_STEMS[w]
+
+    knownVerbs = VERB_TO_CANONICAL.keys() | VERB_TO_FAMILY.keys()
+    candidates: list[str] = []
+
+    if w.endswith("ying") and len(w) > 4:
+        candidates.append(w[:-4] + "y")
+    elif w.endswith("ing") and len(w) > 4:
+        stem = w[:-3]
+        candidates.append(stem)
+        candidates.append(stem + "e")
+        if len(stem) >= 3 and stem[-1] == stem[-2]:
+            candidates.append(stem[:-1])
+    elif w.endswith("ies") and len(w) > 4:
+        candidates.append(w[:-3] + "y")
+    elif w.endswith("ied") and len(w) > 4:
+        candidates.append(w[:-3] + "y")
+    elif w.endswith("ed") and len(w) > 3:
+        stem = w[:-2]
+        candidates.append(stem)
+        candidates.append(w[:-1])
+        if len(stem) >= 3 and stem[-1] == stem[-2]:
+            candidates.append(stem[:-1])
+    elif w.endswith("es") and len(w) > 3:
+        candidates.append(w[:-2])
+        candidates.append(w[:-1])
+    elif w.endswith("s") and not w.endswith("ss") and len(w) > 3:
+        candidates.append(w[:-1])
+
+    for cand in candidates:
+        if cand in knownVerbs:
+            return cand
+    if candidates and w.endswith("ing") and len(w) > 5:
+        return candidates[0]
+    return w
+
+
+@lru_cache(maxsize=8192)
+def _singularizeNounToken(word: str) -> str:
+    """Singularize English plural object/content tokens (e.g., 'stairs' -> 'stair')."""
+    w = word.strip().lower()
+    if len(w) <= 3 or w.endswith(("ss", "us", "is", "ics")):
+        return w
+    if w in IRREGULAR_SINGULAR_NOUNS:
+        return IRREGULAR_SINGULAR_NOUNS[w]
+    if w.endswith("ies") and len(w) > 4:
+        return w[:-3] + "y"
+    if w.endswith("ves") and len(w) > 4:
+        prefix = w[:-3]
+        return (prefix + "fe") if prefix in ("kni", "wi", "li") else (prefix + "f")
+    if w.endswith(("shes", "ches", "xes", "zes")) and len(w) > 4:
+        return w[:-2]
+    if w.endswith("ses") and len(w) > 4:
+        return w[:-1] if w[:-1].endswith("se") else w[:-2]
+    if w.endswith("s"):
+        return w[:-1]
+    return w
+
+
+@lru_cache(maxsize=16384)
+def _cachedPsjSpanFeatures(
+    key: SpanSemanticKey,
+) -> tuple[str, str, frozenset[str], frozenset[str], frozenset[str], frozenset[str]]:
+    """Extract normalized verb stem, canonical verb, sub-verbs, objects, non-verb tokens, and causal tokens."""
+    _, label, verb, _, objTuple, stateBefore, stateAfter = key
+    alphaWords = re.findall(r"[a-z]+", label.lower())
+    rawVerb = (verb or "").strip().lower()
+    verbStem = _deinflectVerbWord(rawVerb) if rawVerb else (
+        _deinflectVerbWord(alphaWords[0]) if alphaWords else ""
+    )
+    canonVerb = VERB_TO_CANONICAL.get(verbStem, verbStem)
+
+    subVerbsSet: set[str] = set()
+    for w in alphaWords:
+        if w in NON_VERB_ING_NOUNS:
+            continue
+        stem = _deinflectVerbWord(w)
+        if stem in VERB_TO_CANONICAL:
+            subVerbsSet.add(VERB_TO_CANONICAL[stem])
+    if verbStem in VERB_TO_CANONICAL:
+        subVerbsSet.add(canonVerb)
+
+    objSlugs = frozenset(
+        _singularizeNounToken(oid.split(".")[-1].lower())
+        for oid in objTuple
+        if oid
+    )
+    nonVerbWords: set[str] = set()
+    for w in re.findall(r"[a-z0-9]+", label.lower()):
+        if len(w) <= 2 or w in STOPWORDS:
+            continue
+        if w not in NON_VERB_ING_NOUNS:
+            stem = _deinflectVerbWord(w)
+            if stem in VERB_TO_CANONICAL or (verbStem and stem == verbStem):
+                continue
+        nonVerbWords.add(_singularizeNounToken(w))
+    nonVerbTokens = frozenset(nonVerbWords) | objSlugs
+
+    combined = " ".join(part for part in (label, stateBefore or "", stateAfter or "") if part)
+    causalSet: set[str] = set()
+    for w in re.findall(r"[a-z0-9]+", combined.lower()):
+        if len(w) <= 2 or w in STOPWORDS:
+            continue
+        if w not in NON_VERB_ING_NOUNS:
+            stem = _deinflectVerbWord(w)
+            if stem in VERB_TO_CANONICAL or (verbStem and stem == verbStem):
+                continue
+        causalSet.add(_singularizeNounToken(w))
+    causalTokens = frozenset(causalSet) | objSlugs
+
+    return verbStem, canonVerb, frozenset(subVerbsSet), objSlugs, nonVerbTokens, causalTokens
+
+
+@lru_cache(maxsize=65536)
+def _cachedPsjSemanticSimilarity(keyA: SpanSemanticKey, keyB: SpanSemanticKey) -> float:
+    """Score normalized semantic similarity in [0.0, 1.0] for EgoHome PSJ matching."""
+    levelA = keyA[0]
+    levelB = keyB[0]
+    stemA, verbA, subVerbsA, objsA, nonVerbToksA, causalA = _cachedPsjSpanFeatures(keyA)
+    stemB, verbB, subVerbsB, objsB, nonVerbToksB, causalB = _cachedPsjSpanFeatures(keyB)
+
+    if levelA == "subtask" or levelB == "subtask":
+        verbScore = (
+            len(subVerbsA & subVerbsB) / len(subVerbsA | subVerbsB)
+            if (subVerbsA or subVerbsB)
+            else 0.5
+        )
+    elif verbA and verbB:
+        famA = VERB_TO_FAMILY.get(stemA, VERB_TO_FAMILY.get(verbA))
+        famB = VERB_TO_FAMILY.get(stemB, VERB_TO_FAMILY.get(verbB))
+        if verbA == verbB:
+            verbScore = 1.0
+        elif (verbA, verbB) in ANTONYM_CANON_VERBS:
+            verbScore = 0.0
+        elif famA is not None and famA == famB:
+            verbScore = 0.55
+        else:
+            verbScore = 0.0
+    else:
+        verbScore = 0.4
+
+    if objsA and objsB:
+        objScore = len(objsA & objsB) / len(objsA | objsB)
+    else:
+        objScore = (
+            len(nonVerbToksA & nonVerbToksB) / len(nonVerbToksA | nonVerbToksB)
+            if (nonVerbToksA or nonVerbToksB)
+            else 1.0
+        )
+
+    causalScore = (
+        len(causalA & causalB) / len(causalA | causalB)
+        if (causalA or causalB)
+        else 1.0
+    )
+    return round(0.40 * verbScore + 0.35 * objScore + 0.25 * causalScore, 4)
+
+
+@lru_cache(maxsize=65536)
+def _cachedArePermissiblyEquivalent(
+    keyA: SpanSemanticKey,
+    keyB: SpanSemanticKey,
+    matchMode: str,
+) -> bool:
+    """Cached EgoHome permissible subsegment equivalence between reference and candidate spans."""
+    if matchMode == "temporal_structure_only":
+        return True
+
+    levelA, _, _, handsA, _, _, _ = keyA
+    levelB, _, _, handsB, _, _, _ = keyB
+
+    if matchMode == "strict_verb_hand":
+        handsCompatible = handsA == handsB or handsA == "unknown" or handsB == "unknown"
+        if not handsCompatible:
+            return False
+
+    stemA, refVerb, refSubVerbs, _, refToks, _ = _cachedPsjSpanFeatures(keyA)
+    stemB, predVerb, predSubVerbs, _, predToks, _ = _cachedPsjSpanFeatures(keyB)
+
+    if (
+        levelA == "action"
+        and levelB == "action"
+        and refVerb != predVerb
+        and not (refSubVerbs & predSubVerbs)
+    ):
+        famA = VERB_TO_FAMILY.get(stemA, VERB_TO_FAMILY.get(refVerb))
+        famB = VERB_TO_FAMILY.get(stemB, VERB_TO_FAMILY.get(predVerb))
+        if famA is not None and famB is not None and famA != famB:
+            return False
+        if (refVerb, predVerb) in ANTONYM_CANON_VERBS:
+            return False
+
+    if _cachedAreKeysMatched(keyA, keyB, matchMode):
+        return True
+
+    if matchMode in ("llm_judge", "verb_or_token"):
+        if _cachedPsjSemanticSimilarity(keyA, keyB) >= 0.45:
+            return True
+
+    verbShared = bool(refVerb and predVerb and refVerb == predVerb) or (
+        len(refSubVerbs & predSubVerbs) > 0
+    )
+    tokensCompatible = (
+        len(refToks & predToks) > 0 if (refToks and predToks) else True
+    )
+    return verbShared and tokensCompatible
 
 
 @lru_cache(maxsize=8192)
@@ -106,12 +678,13 @@ def _cachedSpanTokens(
     if not rawVerb:
         words = re.findall(r"[a-z]+", label.lower())
         rawVerb = words[0] if words else ""
-    canonVerb = VERB_TO_CANONICAL.get(rawVerb, rawVerb)
+    stemVerb = _deinflectVerbWord(rawVerb)
+    canonVerb = VERB_TO_CANONICAL.get(stemVerb, stemVerb)
 
     subVerbs = frozenset(
-        VERB_TO_CANONICAL[w]
+        VERB_TO_CANONICAL[_deinflectVerbWord(w)]
         for w in re.findall(r"[a-z]+", label.lower())
-        if w in VERB_TO_CANONICAL
+        if w not in NON_VERB_ING_NOUNS and _deinflectVerbWord(w) in VERB_TO_CANONICAL
     )
     objSlugs = frozenset(oid.split(".")[-1].lower() for oid in objTuple if oid)
     words = [
@@ -304,11 +877,15 @@ class BenchmarkEvaluationService:
     ) -> BenchmarkSuiteReport:
         """Evaluate candidate runs across selected clips and persist the suite report."""
         allClips = self.clipRepository.listAllClips()
-        targetClips = (
-            [c for c in allClips if c.clipId in set(clipIds)]
-            if clipIds
-            else [c for c in allClips if len(c.runs) >= 2]
-        )
+        if clipIds:
+            wanted = set(clipIds)
+            orderMap = {cid: idx for idx, cid in enumerate(clipIds)}
+            targetClips = sorted(
+                (c for c in allClips if c.clipId in wanted),
+                key=lambda c: orderMap[c.clipId],
+            )
+        else:
+            targetClips = [c for c in allClips if len(c.runs) >= 2]
         if not targetClips:
             raise ValueError(
                 "No multi-run clips matched the requested filter for benchmarking."
@@ -438,6 +1015,11 @@ class BenchmarkEvaluationService:
         f1At50 = cls.computeSegmentalF1(orderedRef, orderedPred, 0.50, matchMode)
         f1At75 = cls.computeSegmentalF1(orderedRef, orderedPred, 0.75, matchMode)
         semanticF1 = cls.computeSemanticJudgeF1(orderedRef, orderedPred)
+        permissibleSubsegmentJaccard = cls.computePermissibleSubsegmentJaccard(
+            orderedRef,
+            orderedPred,
+            matchMode,
+        )
 
         briefActionF1 = (
             cls.computeDurationStratifiedF1(orderedRef, orderedPred, matchMode, 0.0, 2.0)
@@ -477,6 +1059,7 @@ class BenchmarkEvaluationService:
             f1At50=f1At50,
             f1At75=f1At75,
             semanticF1=semanticF1,
+            permissibleSubsegmentJaccard=permissibleSubsegmentJaccard,
             briefActionF1=briefActionF1,
             mediumActionF1=mediumActionF1,
             sustainedActionF1=sustainedActionF1,
@@ -868,6 +1451,78 @@ class BenchmarkEvaluationService:
         """Determine semantic class equivalence between a reference and predicted segment."""
         return _cachedAreKeysMatched(cls._spanKey(refSpan), cls._spanKey(predSpan), matchMode)
 
+    @classmethod
+    def _scoreSpanSemanticSimilarity(
+        cls,
+        refSpan: SegmentSpan,
+        predSpan: SegmentSpan,
+    ) -> float:
+        """Score normalized verb, object/content, and causal state similarity in [0.0, 1.0]."""
+        return _cachedPsjSemanticSimilarity(cls._spanKey(refSpan), cls._spanKey(predSpan))
+
+    @classmethod
+    def areSpansPermissiblyEquivalent(
+        cls,
+        refSpan: SegmentSpan,
+        predSpan: SegmentSpan,
+        matchMode: LabelMatchMode = "verb_or_token",
+    ) -> bool:
+        """Determine EgoHome permissible equivalence between overlapping reference and candidate spans."""
+        return _cachedArePermissiblyEquivalent(
+            cls._spanKey(refSpan),
+            cls._spanKey(predSpan),
+            matchMode,
+        )
+
+    @classmethod
+    def computePermissibleSubsegmentJaccard(
+        cls,
+        referenceSpans: list[SegmentSpan],
+        candidateSpans: list[SegmentSpan],
+        matchMode: LabelMatchMode = "verb_or_token",
+    ) -> float:
+        """Compute Perceptron EgoHome Permissible Subsegment Jaccard (PSJ) in [0.0, 100.0].
+
+        Allows many-to-many temporal-semantic matching between reference spans G = {g_i}
+        and candidate spans P = {p_j} so valid finer or coarser task decompositions are
+        rewarded rather than penalized with 0.0 under strict 1-to-1 tIoU matching.
+        """
+        if not referenceSpans and not candidateSpans:
+            return 100.0
+        if not referenceSpans or not candidateSpans:
+            return 0.0
+
+        refDurations = [max(0.0, g.endSeconds - g.startSeconds) for g in referenceSpans]
+        predDurations = [max(0.0, p.endSeconds - p.startSeconds) for p in candidateSpans]
+        totalDuration = sum(refDurations) + sum(predDurations)
+        if totalDuration <= 0.0:
+            return 100.0
+
+        refCovered = [0.0] * len(referenceSpans)
+        predCovered = [0.0] * len(candidateSpans)
+
+        for i, refSpan in enumerate(referenceSpans):
+            if refDurations[i] <= 0.0:
+                continue
+            for j, predSpan in enumerate(candidateSpans):
+                if predDurations[j] <= 0.0:
+                    continue
+                overlap = max(
+                    0.0,
+                    min(refSpan.endSeconds, predSpan.endSeconds)
+                    - max(refSpan.startSeconds, predSpan.startSeconds),
+                )
+                if overlap <= 0.0:
+                    continue
+                if cls.areSpansPermissiblyEquivalent(refSpan, predSpan, matchMode):
+                    refCovered[i] += overlap
+                    predCovered[j] += overlap
+
+        sumCovG = sum(min(refDurations[i], refCovered[i]) for i in range(len(referenceSpans)))
+        sumCovP = sum(min(predDurations[j], predCovered[j]) for j in range(len(candidateSpans)))
+        psjPct = 100.0 * (sumCovG + sumCovP) / totalDuration
+        return round(min(100.0, max(0.0, psjPct)), 2)
+
     @staticmethod
     def markParetoOptimalEntries(
         entries: list[PairwiseRunEvaluation],
@@ -913,14 +1568,25 @@ class BenchmarkEvaluationService:
         return updated, paretoIds
 
     @staticmethod
+    def _stripTactileSuffix(runName: str) -> str:
+        """Strip tactile mode suffixes ('-tac-filtered', '-tac-raw') to resolve vision counterpart."""
+        for suffix in ("-tac-filtered", "-tac-raw", "_tac_filtered", "_tac_raw"):
+            if runName.endswith(suffix):
+                return runName[: -len(suffix)]
+        return runName
+
+    @classmethod
     def _attachTactileGainMetrics(
+        cls,
         entries: list[PairwiseRunEvaluation],
     ) -> list[PairwiseRunEvaluation]:
         """Compute per-run F1 and boundary gains relative to vision-only (tactile_mode='none')."""
+        namedBaselines: dict[tuple[str, str], PairwiseRunEvaluation] = {}
         exactBaselines: dict[tuple[str, str, str], PairwiseRunEvaluation] = {}
         paradigmBaselines: dict[tuple[str, str], PairwiseRunEvaluation] = {}
         for entry in entries:
             if entry.telemetry.tactileMode == "none":
+                namedBaselines[(entry.clipId, entry.candidateRunName)] = entry
                 exactBaselines[(entry.clipId, entry.telemetry.paradigm, entry.telemetry.modelName)] = entry
                 paradigmBaselines.setdefault((entry.clipId, entry.telemetry.paradigm), entry)
 
@@ -929,8 +1595,10 @@ class BenchmarkEvaluationService:
             if entry.telemetry.tactileMode == "none":
                 updated.append(entry)
                 continue
+            stemName = cls._stripTactileSuffix(entry.candidateRunName)
             baseline = (
-                exactBaselines.get((entry.clipId, entry.telemetry.paradigm, entry.telemetry.modelName))
+                namedBaselines.get((entry.clipId, stemName))
+                or exactBaselines.get((entry.clipId, entry.telemetry.paradigm, entry.telemetry.modelName))
                 or paradigmBaselines.get((entry.clipId, entry.telemetry.paradigm))
             )
             if baseline is None:
@@ -1057,11 +1725,13 @@ class BenchmarkEvaluationService:
             if refSlice:
                 sceneWindows.append((sub, cat, refSlice))
 
-        # Index vision-only baselines by (paradigm, modelName) for per-scene tactile gain
+        # Index vision-only baselines by run stem and (paradigm, modelName) for per-scene tactile gain
+        visionOnlyBaselineByName: dict[str, AnnotationRunPayload] = {}
         visionOnlyBaselineByKey: dict[tuple[str, str], AnnotationRunPayload] = {}
         visionOnlyBaselineByParadigm: dict[str, AnnotationRunPayload] = {}
         for cand in candidates:
             if cand.telemetry.tactileMode == "none":
+                visionOnlyBaselineByName[cand.runName] = cand
                 visionOnlyBaselineByKey[(cand.telemetry.paradigm, cand.telemetry.modelName)] = cand
                 visionOnlyBaselineByParadigm.setdefault(cand.telemetry.paradigm, cand)
 
@@ -1085,7 +1755,8 @@ class BenchmarkEvaluationService:
         for cand in candidates:
             sceneSlices: list[SceneSliceEvaluation] = []
             visionBaseline = (
-                visionOnlyBaselineByKey.get((cand.telemetry.paradigm, cand.telemetry.modelName))
+                visionOnlyBaselineByName.get(self._stripTactileSuffix(cand.runName))
+                or visionOnlyBaselineByKey.get((cand.telemetry.paradigm, cand.telemetry.modelName))
                 or visionOnlyBaselineByParadigm.get(cand.telemetry.paradigm)
             )
             for sub, category, refSlice in sceneWindows:
@@ -1230,6 +1901,8 @@ class BenchmarkEvaluationService:
                 "contact_sheet",
                 "tactile_mode",
                 "semantic_f1",
+                "permissible_subsegment_jaccard",
+                "subtask_psj",
                 "subtask_f1_50",
                 "action_f1_25",
                 "action_f1_50",
@@ -1270,6 +1943,8 @@ class BenchmarkEvaluationService:
                     row.telemetry.usedContactSheet,
                     row.telemetry.tactileMode,
                     row.actionMetrics.semanticF1,
+                    row.actionMetrics.permissibleSubsegmentJaccard,
+                    row.subtaskMetrics.permissibleSubsegmentJaccard,
                     row.subtaskMetrics.f1At50,
                     row.actionMetrics.f1At25,
                     row.actionMetrics.f1At50,
@@ -1306,11 +1981,12 @@ class BenchmarkEvaluationService:
             f"- **Evaluated Clips**: `{', '.join(report.clipIds)}`",
             f"- **Generated At**: `{report.createdAt}`",
             "",
-            "| Clip | Candidate Run | Model | Paradigm | Evidence | Tactile | Sem F1 | Sub F1@50 | Act F1@50 | Act F1@75 | MoF (%) | Edit | Bound Err (s) | Hand (%) | ΔF1 Tac | Images | \\$/hr | Pareto |",
-            "| :--- | :--- | :--- | :--- | :---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |",
+            "| Clip | Candidate Run | Model | Paradigm | Evidence | Tactile | EgoHome PSJ | Sem F1 | Sub F1@50 | Act F1@50 | Act F1@75 | MoF (%) | Edit | Bound Err (s) | Hand (%) | ΔF1 Tac | Images | \\$/hr | Pareto |",
+            "| :--- | :--- | :--- | :--- | :---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |",
         ]
         for row in report.entries:
-            sheetTag = "5x3 CS" if row.telemetry.usedContactSheet else "Frames"
+            gridLabel = (row.telemetry.contactSheetGrid or "5x3").replace("_", " ")
+            sheetTag = f"{gridLabel} CS" if row.telemetry.usedContactSheet else "Frames"
             costHr = round(
                 row.telemetry.costPerHourUsd or (row.telemetry.costPerMinuteUsd * 60.0),
                 3,
@@ -1320,6 +1996,7 @@ class BenchmarkEvaluationService:
                 f"`{row.telemetry.paradigm}` | "
                 f"`{row.telemetry.resolutionTier}` ({sheetTag}) | "
                 f"`{row.telemetry.tactileMode}` | "
+                f"{row.actionMetrics.permissibleSubsegmentJaccard:.1f} | "
                 f"{row.actionMetrics.semanticF1:.1f} | "
                 f"{row.subtaskMetrics.f1At50:.1f} | "
                 f"{row.actionMetrics.f1At50:.1f} | {row.actionMetrics.f1At75:.1f} | "
@@ -1444,7 +2121,8 @@ class BenchmarkEvaluationService:
         notes = [
             f"Evaluated {len(entries)} candidate run(s) across {len(clipIds)} clip(s) against reference '{refLabel}'.",
             f"Highest composite quality: '{bestEntry.candidateRunName}' on {bestEntry.clipId} "
-            f"(Composite {bestEntry.compositeScore:.1f}, Semantic F1 {bestEntry.actionMetrics.semanticF1:.1f}%, "
+            f"(Composite {bestEntry.compositeScore:.1f}, EgoHome PSJ {bestEntry.actionMetrics.permissibleSubsegmentJaccard:.1f}%, "
+            f"Semantic F1 {bestEntry.actionMetrics.semanticF1:.1f}%, "
             f"F1@0.50 {bestEntry.actionMetrics.f1At50:.1f}%, F1@0.75 {bestEntry.actionMetrics.f1At75:.1f}%, "
             f"MoF {bestEntry.actionMetrics.mofAccuracy:.1f}%).",
             f"Most cost-efficient Pareto frontier run: '{cheapestPareto.candidateRunName}' "

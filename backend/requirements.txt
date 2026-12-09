@@ -7,3 +7,4 @@ pillow>=11.0.0
 numpy>=2.1.0
 httpx>=0.28.0
 pytest>=8.3.0
+imageio-ffmpeg>=0.5.1

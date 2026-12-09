@@ -39,7 +39,7 @@ from app.service.tactile import TactileSignalService
 from app.service.validator import ClipValidatorService
 
 SAMPLE_VIDEO_PATH = Path(
-    r"C:\Users\jacky\OneDrive\文件\DSC4116 Data Science Capstone\Video\Sample video 1.mp4"
+    r"C:\Users\jacky\OneDrive\文件\DSC4116 Data Science Capstone\Video\S01_tabletop_manipulation_1239s.mp4"
 )
 
 

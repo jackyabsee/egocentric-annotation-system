@@ -67,7 +67,7 @@ def buildArgumentParser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--paradigm",
-        choices=["manual", "vlm-zero-shot", "agent-multi-pass", "qwen-vl-sft"],
+        choices=["manual", "vlm-zero-shot", "vlm-single-pass", "agent-multi-pass", "qwen-vl-sft"],
         default=None,
         help="Benchmark paradigm tag (defaults to qwen-vl-sft for openai-compatible, else agent-multi-pass).",
     )
@@ -109,6 +109,12 @@ def buildArgumentParser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--grid-cols", type=int, default=5, help="Contact-sheet column count.")
     parser.add_argument("--grid-rows", type=int, default=3, help="Contact-sheet row count.")
+    parser.add_argument(
+        "--contact-sheet-grid",
+        type=str,
+        default=None,
+        help="Optional explicit Contact-Sheet grid/FPS tag (e.g., 2x6@1fps, 2x4@2fps, 2x3@2fps).",
+    )
     parser.add_argument(
         "--tactile-mode",
         choices=["none", "raw", "filtered"],
@@ -207,6 +213,7 @@ def runCli(argv: list[str] | None = None) -> int:
             useContactSheets=bool(args.use_contact_sheets),
             gridColumns=args.grid_cols,
             gridRows=args.grid_rows,
+            contactSheetGridTag=args.contact_sheet_grid,
             tactileMode=args.tactile_mode,
             maxDurationSeconds=args.max_duration_s,
             assignedInstruction=args.instruction,

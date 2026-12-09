@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import json
 import logging
 from pathlib import Path
+import re
 
 from app.repository.storage import ClipRepository, TactileRepository
 from app.schema.annotations import AnnotationRunPayload, ClipRecord, TactileMode
@@ -58,15 +59,27 @@ class QwenSftDatasetService:
         if not eligibleClips:
             raise ValueError("No annotated clips available in database for SFT export.")
 
-        # Deterministic scene-disjoint split so validation clips never leak into LoRA training.
-        orderedClips = sorted(eligibleClips, key=lambda c: c.clipId)
+        # Deterministic natural-order scene-disjoint split spanning all venues without leakage.
+        orderedClips = sorted(
+            eligibleClips,
+            key=lambda c: (
+                re.sub(r"\d+", "", c.clipId),
+                int(m.group(0)) if (m := re.search(r"\d+", c.clipId)) else 0,
+                c.clipId,
+            ),
+        )
         valCount = (
             max(1, int(round(len(orderedClips) * valClipRatio)))
             if len(orderedClips) >= 2
             else 0
         )
-        valClips = orderedClips[:valCount]
-        trainClips = orderedClips[valCount:] or orderedClips
+        valIndices = (
+            {int(i * len(orderedClips) / valCount) for i in range(valCount)}
+            if valCount > 0
+            else set()
+        )
+        valClips = [c for idx, c in enumerate(orderedClips) if idx in valIndices]
+        trainClips = [c for idx, c in enumerate(orderedClips) if idx not in valIndices] or orderedClips
 
         trainExamples: list[dict[str, object]] = []
         for clip in trainClips:

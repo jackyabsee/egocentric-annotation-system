@@ -114,13 +114,16 @@ export interface SamplingSummary {
   source_frame_count: number;
 }
 
+export type AnnotationParadigm =
+  | 'manual'
+  | 'qwen-vl-sft'
+  | 'vlm-zero-shot'
+  | 'vlm-single-pass'
+  | 'agent-multi-pass'
+  | 'trs-import';
+
 export interface RunCostTelemetry {
-  paradigm:
-    | 'manual'
-    | 'qwen-vl-sft'
-    | 'vlm-zero-shot'
-    | 'agent-multi-pass'
-    | 'trs-import';
+  paradigm: AnnotationParadigm;
   model_name: string;
   granularity_mode?: GranularityMode;
   resolution_tier: ResolutionTier;
@@ -200,6 +203,7 @@ export interface SegmentLevelMetrics {
   f1_at_50: number;
   f1_at_75: number;
   semantic_f1?: number;
+  permissible_subsegment_jaccard?: number;
   brief_action_f1?: number | null;
   medium_action_f1?: number | null;
   sustained_action_f1?: number | null;
