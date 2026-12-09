@@ -2,7 +2,8 @@
 
 **DSC4116 Data Science Capstone — Individual Final Year Project**  
 **Author:** Chan Cheuk Hei  
-**Subtitle:** *Content-Driven Multi-Pass Visuo-Tactile Segmentation & Benchmarking Framework Across Vision-Language and Agentic Models*
+**Subtitle:** *Content-Driven Multi-Pass Visuo-Tactile Segmentation & Benchmarking Framework Across Vision-Language and Agentic Models*  
+**Live Online Workbench:** https://jackyabsee.github.io/egocentric-annotation-system/ *(Serverless GitHub Pages showcase featuring 6 flagship clips `S1, S12, S16, T3, T7, T15` with playable H.264 videos, Contact Sheets, `2×11` tactile glove telemetry, in-session HITL review, and all 7 multi-scene benchmark suites without running a local backend.)*
 
 ---
 
@@ -62,7 +63,7 @@ egocentric-annotation-system/
 │   │   ├── repository/                 # Layer 3: SQLAlchemy persistence (ClipRepository, TactileRepository, BenchmarkRepository)
 │   │   ├── schema/                     # Layer 4: Pydantic v2 models (annotations, prompts, tactile, benchmarks)
 │   │   └── model/                      # Layer 5: ORM table definitions (clips, annotation_runs, tactile_streams, benchmark_suites)
-│   ├── cli/                            # Standalone CLI pipelines (ingest, ingest_cczip, prepare_venue_clip, prepare_tactile_sheets, annotate, tactile, benchmark, prepare_sft, pack_sft_colab, eval_qwen_val12, run_matrix, run_step2_calibrated_ablation, run_step3_hitl_audit, track_agent_billing)
+│   ├── cli/                            # Standalone CLI pipelines (ingest, ingest_cczip, prepare_venue_clip, prepare_tactile_sheets, annotate, tactile, benchmark, prepare_sft, pack_sft_colab, eval_qwen_val12, run_matrix, run_step2_calibrated_ablation, run_step3_hitl_audit, export_static_demo, track_agent_billing)
 │   └── tests/                          # Automated pytest suite (Phases 1–8 & Benchmarks)
 └── frontend/
     └── src/

@@ -9,6 +9,7 @@ import VirtualSegmentLedger from './components/VirtualSegmentLedger';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useVideoPlayback } from './hooks/useVideoPlayback';
 import { useWorkbenchData } from './hooks/useWorkbenchData';
+import { IS_STATIC_DEMO } from './services/api-client';
 import type {
   EvidenceFrameRef,
   SegmentLevel,
@@ -127,6 +128,9 @@ export function App() {
 
   const handleInspectClipAndRun = useCallback(
     (clipId: string, runId: string) => {
+      if (!workbench.clips.some((c) => c.id === clipId)) {
+        return;
+      }
       if (clipId !== workbench.selectedClipId) {
         workbench.selectClip(clipId);
       }
@@ -140,7 +144,11 @@ export function App() {
     return (
       <div className="status-banner" role="status">
         <h2>Loading Egocentric Annotation Workbench…</h2>
-        <p className="muted">Connecting to FastAPI backend and SQLite multi-run store.</p>
+        <p className="muted">
+          {IS_STATIC_DEMO
+            ? 'Loading curated online showcase dataset (6 clips & 7 benchmark suites).'
+            : 'Connecting to FastAPI backend and SQLite multi-run store.'}
+        </p>
       </div>
     );
   }

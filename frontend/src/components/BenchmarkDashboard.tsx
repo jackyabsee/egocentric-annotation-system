@@ -1,6 +1,10 @@
 import { memo, useMemo, useState } from 'react';
 import { type BenchmarkSourceMode, useBenchmarkData } from '../hooks/useBenchmarkData';
-import { buildBenchmarkSuiteCsvUrl } from '../services/api-client';
+import {
+  IS_STATIC_DEMO,
+  buildBenchmarkSuiteCsvUrl,
+  downloadBenchmarkSuiteCsvClient,
+} from '../services/api-client';
 import type {
   ClipRecord,
   LabelMatchMode,
@@ -194,10 +198,11 @@ function BenchmarkDashboardComponent({
 
         {bench.sourceMode === 'live' ? (
           <>
-            <label>
+            <label title={IS_STATIC_DEMO ? 'Static demo uses precomputed metrics against Ground Truth' : undefined}>
               Reference / Ground-Truth Run
               <select
                 value={bench.referenceRunId}
+                disabled={IS_STATIC_DEMO}
                 onChange={(e) => bench.setReferenceRunId(e.target.value)}
               >
                 {clip.runs.map((r) => (
@@ -296,12 +301,22 @@ function BenchmarkDashboardComponent({
             ↻ Refresh Metrics
           </button>
           {bench.sourceMode === 'saved' && report && (
-            <a
-              className="button-link secondary"
-              href={buildBenchmarkSuiteCsvUrl(report.suite_id)}
-            >
-              Export Suite CSV ↓
-            </a>
+            IS_STATIC_DEMO ? (
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => downloadBenchmarkSuiteCsvClient(report)}
+              >
+                Export Suite CSV ↓
+              </button>
+            ) : (
+              <a
+                className="button-link secondary"
+                href={buildBenchmarkSuiteCsvUrl(report.suite_id)}
+              >
+                Export Suite CSV ↓
+              </a>
+            )
           )}
         </div>
       </div>

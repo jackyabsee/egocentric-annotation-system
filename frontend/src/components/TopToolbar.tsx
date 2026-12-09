@@ -1,5 +1,11 @@
 import { memo, useState } from 'react';
-import { buildExportCsvUrl, buildExportJsonUrl } from '../services/api-client';
+import {
+  IS_STATIC_DEMO,
+  buildExportCsvUrl,
+  buildExportJsonUrl,
+  downloadRunCsvClient,
+  downloadRunJsonClient,
+} from '../services/api-client';
 import type {
   AnnotationRunPayload,
   ClipRecord,
@@ -72,6 +78,12 @@ function TopToolbarComponent({
         <div className="topbar-left">
           <span className="topbar-kicker">
             DSC4116 CAPSTONE · SEMANTIC &amp; VISUO-TACTILE ACTION ANNOTATION
+            {IS_STATIC_DEMO ? (
+              <>
+                {' '}
+                · <strong>ONLINE SHOWCASE (6 CLIPS · 7 BENCHMARK SUITES)</strong>
+              </>
+            ) : null}
           </span>
           <div className="tab-group" role="tablist" aria-label="Workbench views">
             <button
@@ -160,20 +172,41 @@ function TopToolbarComponent({
               {activeRun.is_ground_truth ? '★ Ground Truth' : 'Set Ground Truth ★'}
             </button>
 
-            <a
-              className="button-link secondary"
-              href={buildExportJsonUrl(clip.id, activeRun.run_id)}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Export JSON ↓
-            </a>
-            <a
-              className="button-link secondary"
-              href={buildExportCsvUrl(clip.id, activeRun.run_id)}
-            >
-              Export CSV ↓
-            </a>
+            {IS_STATIC_DEMO ? (
+              <>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => downloadRunJsonClient(clip, activeRun)}
+                >
+                  Export JSON ↓
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => downloadRunCsvClient(clip, activeRun)}
+                >
+                  Export CSV ↓
+                </button>
+              </>
+            ) : (
+              <>
+                <a
+                  className="button-link secondary"
+                  href={buildExportJsonUrl(clip.id, activeRun.run_id)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Export JSON ↓
+                </a>
+                <a
+                  className="button-link secondary"
+                  href={buildExportCsvUrl(clip.id, activeRun.run_id)}
+                >
+                  Export CSV ↓
+                </a>
+              </>
+            )}
           </div>
         )}
       </header>

@@ -54,7 +54,7 @@ export function useWorkbenchData(): WorkbenchDataState {
         if (leftTrs !== -1 && rightTrs !== -1) return leftTrs - rightTrs;
         if (leftTrs !== -1) return -1;
         if (rightTrs !== -1) return 1;
-        return left.id.localeCompare(right.id);
+        return left.id.localeCompare(right.id, undefined, { numeric: true });
       });
       setClips(ordered);
 
