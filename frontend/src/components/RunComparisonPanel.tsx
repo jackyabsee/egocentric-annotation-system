@@ -6,6 +6,8 @@ import type {
 } from '../types/annotation-schema';
 import {
   extractContactSheetSpec,
+  formatModelShortName,
+  formatRunDisplayName,
   getParadigmBadgeSpec,
   resolveModelInfo,
   resolveRunCostSummary,
@@ -81,25 +83,22 @@ function RunComparisonPanelComponent({
         <div className="compare-card-header">
           <div>
             <span className="eyebrow">{tagPrefix}</span>
-            <h3>
+            <h3 title={run.run_name}>
               {run.is_ground_truth ? '★ ' : ''}
-              {run.run_name}
+              {formatRunDisplayName(run.run_name, run.telemetry.model_name)}
             </h3>
           </div>
           <div className="compare-badges">
             <span className={`tag ${paradigmSpec.toneClass}`}>
-              {paradigmSpec.shortLabel} ({run.telemetry.paradigm})
+              {paradigmSpec.shortLabel}
             </span>
             <span
               className="tag"
-              title={
-                modelInfo
-                  ? `${modelInfo.displayName} · ${costSummary.rateNote ?? ''}`
-                  : run.telemetry.model_name
-              }
+              title={`${run.telemetry.model_name}${
+                modelInfo ? ` (${modelInfo.tierLabel})` : ''
+              }${costSummary.rateNote ? ` · ${costSummary.rateNote}` : ''}`}
             >
-              {modelInfo ? `${modelInfo.displayName} · ` : ''}
-              <code>{run.telemetry.model_name}</code>
+              {formatModelShortName(run.telemetry.model_name)}
             </span>
             <span className="tag obj-tag">{sheetSpec.compactBadge}</span>
             <span className="tag">tactile:{run.telemetry.tactile_mode}</span>
@@ -191,11 +190,16 @@ function RunComparisonPanelComponent({
           >
             {clip.runs.map((r) => {
               const sh = extractContactSheetSpec(r.telemetry, r.run_name);
+              const displayName = formatRunDisplayName(r.run_name, r.telemetry.model_name);
               return (
-                <option key={r.run_id} value={r.run_id}>
+                <option
+                  key={r.run_id}
+                  value={r.run_id}
+                  title={`${r.run_name} (${r.telemetry.model_name})`}
+                >
                   {r.is_ground_truth ? '★ ' : ''}
-                  {r.run_name} ({r.telemetry.model_name}
-                  {sh.usedContactSheet ? ` · ${sh.compactBadge}` : ''})
+                  {displayName}
+                  {sh.usedContactSheet ? ` · ${sh.compactBadge}` : ''}
                 </option>
               );
             })}
@@ -210,11 +214,16 @@ function RunComparisonPanelComponent({
           >
             {clip.runs.map((r) => {
               const sh = extractContactSheetSpec(r.telemetry, r.run_name);
+              const displayName = formatRunDisplayName(r.run_name, r.telemetry.model_name);
               return (
-                <option key={r.run_id} value={r.run_id}>
+                <option
+                  key={r.run_id}
+                  value={r.run_id}
+                  title={`${r.run_name} (${r.telemetry.model_name})`}
+                >
                   {r.is_ground_truth ? '★ ' : ''}
-                  {r.run_name} ({r.telemetry.model_name}
-                  {sh.usedContactSheet ? ` · ${sh.compactBadge}` : ''})
+                  {displayName}
+                  {sh.usedContactSheet ? ` · ${sh.compactBadge}` : ''}
                 </option>
               );
             })}
@@ -273,16 +282,26 @@ function RunComparisonPanelComponent({
                 return (
                   <tr key={run.run_id}>
                     <td>
-                      <strong>
+                      <strong title={run.run_name}>
                         {run.is_ground_truth ? '★ ' : ''}
-                        {run.run_name}
+                        {formatRunDisplayName(run.run_name, run.telemetry.model_name)}
                       </strong>
                     </td>
                     <td>
-                      <span className={`level-pill ${paradigmSpec.toneClass}`}>
-                        {run.telemetry.paradigm}
+                      <span
+                        className={`level-pill ${paradigmSpec.toneClass}`}
+                        title={run.telemetry.paradigm}
+                      >
+                        {paradigmSpec.shortLabel}
                       </span>{' '}
-                      <code title={modelInfo?.displayName}>{run.telemetry.model_name}</code>
+                      <span
+                        className="level-pill model-pill"
+                        title={`${run.telemetry.model_name}${
+                          modelInfo ? ` · ${modelInfo.tierLabel}` : ''
+                        }`}
+                      >
+                        {formatModelShortName(run.telemetry.model_name)}
+                      </span>
                     </td>
                     <td>
                       {run.telemetry.resolution_tier} ·{' '}

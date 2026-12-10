@@ -16,7 +16,7 @@ export interface ModelCatalogInfo {
 export const MODEL_CATALOG: readonly ModelCatalogInfo[] = [
   {
     modelKey: 'gemini-4-neon',
-    displayName: 'Gemini 4 Neon',
+    displayName: 'Gemini 4 Neon (Pro)',
     family: 'Gemini 4',
     tierLabel: 'Frontier Agent',
     inputUsdPer1M: 2.0,
@@ -24,7 +24,7 @@ export const MODEL_CATALOG: readonly ModelCatalogInfo[] = [
   },
   {
     modelKey: 'gemini-4-carbon',
-    displayName: 'Gemini 4 Carbon',
+    displayName: 'Gemini 4 Carbon (Mid)',
     family: 'Gemini 4',
     tierLabel: 'Balanced Agent',
     inputUsdPer1M: 1.25,
@@ -32,7 +32,7 @@ export const MODEL_CATALOG: readonly ModelCatalogInfo[] = [
   },
   {
     modelKey: 'gemini-4-hydrogen',
-    displayName: 'Gemini 4 Hydrogen',
+    displayName: 'Gemini 4 Hydrogen (Light)',
     family: 'Gemini 4',
     tierLabel: 'Efficient Agent',
     inputUsdPer1M: 0.35,
@@ -40,7 +40,7 @@ export const MODEL_CATALOG: readonly ModelCatalogInfo[] = [
   },
   {
     modelKey: 'gemini-3.8-flash',
-    displayName: 'Gemini 3.8 Flash',
+    displayName: 'Gemini 3.8 Flash (Fast)',
     family: 'Gemini 3.8',
     tierLabel: 'Fast VLM',
     inputUsdPer1M: 0.25,
@@ -96,31 +96,31 @@ export const MODEL_CATALOG: readonly ModelCatalogInfo[] = [
   },
   {
     modelKey: 'qwen2.5-vl-7b-ego-lora',
-    displayName: 'Qwen2.5-VL-7B LoRA SFT',
-    family: 'Qwen2.5-VL',
+    displayName: 'Qwen 2.5 7B LoRA',
+    family: 'Qwen 2.5',
     tierLabel: 'Local SFT',
     inputUsdPer1M: 0.0,
     outputUsdPer1M: 0.0,
   },
   {
     modelKey: 'qwen2.5-vl-72b',
-    displayName: 'Qwen2.5-VL-72B',
-    family: 'Qwen2.5-VL',
+    displayName: 'Qwen 2.5 72B',
+    family: 'Qwen 2.5',
     tierLabel: 'Open-Weights VLM',
     inputUsdPer1M: 0.4,
     outputUsdPer1M: 1.2,
   },
   {
     modelKey: 'qwen2.5-vl-7b',
-    displayName: 'Qwen2.5-VL-7B',
-    family: 'Qwen2.5-VL',
+    displayName: 'Qwen 2.5 7B Base',
+    family: 'Qwen 2.5',
     tierLabel: 'Local VLM',
     inputUsdPer1M: 0.0,
     outputUsdPer1M: 0.0,
   },
   {
     modelKey: 'human-verified-15fps',
-    displayName: 'Human-Verified 15fps GT',
+    displayName: 'Human GT',
     family: 'Human',
     tierLabel: 'Ground Truth',
     inputUsdPer1M: 0.0,
@@ -208,6 +208,64 @@ export function resolveModelInfo(modelName: string): ModelCatalogInfo | null {
 }
 
 /**
+ * Map internal model_name slug to concise human-readable short label.
+ */
+export function formatModelShortName(modelName: string): string {
+  const info = resolveModelInfo(modelName);
+  if (info) {
+    return info.displayName;
+  }
+  const normalized = (modelName || '').trim();
+  if (/^qwen.*lora/i.test(normalized)) {
+    return 'Qwen 2.5 7B LoRA';
+  }
+  if (/^qwen/i.test(normalized)) {
+    return 'Qwen 2.5 7B Base';
+  }
+  return normalized || 'Unknown Model';
+}
+
+const RUN_DISPLAY_NAME_MAP: Record<string, string> = {
+  'ground-truth-visual': 'Ground Truth (Human)',
+  'ours-3pass-2x6-10fps-carbon': 'Ours · Vision (3-Pass)',
+  'ours-3pass-2x6-10fps-carbon-vocab': 'Ours · Vision + Vocab',
+  'ours-3pass-2x6-10fps-carbon-tac-filtered': 'Ours · Tactile (Raw)',
+  'ours-3pass-2x6-10fps-carbon-tac-calibrated': 'Ours · Tactile (Calibrated)',
+  'ours-3pass-2x6-10fps-carbon-tac-calibrated-vocab': 'Ours · Full (Tactile + Vocab)',
+  'ours-3pass-step3-hitl-20pct': 'Ours · HITL (20% Review)',
+  'ours-3pass-step3-hitl-30pct': 'Ours · HITL (30% Review)',
+  'gemini-4-neon-agent': 'Gemini 4 Neon (Pro)',
+  'gemini-4-carbon-agent': 'Gemini 4 Carbon (Mid)',
+  'gemini-4-hydrogen-agent': 'Gemini 4 Hydrogen (Light)',
+  'gemini-3.8-flash-agent': 'Gemini 3.8 Flash (Fast)',
+  'baseline-egohome-raw-1pass': 'Baseline · Raw Frames (1-Pass)',
+  'baseline-zeroshot-1pass-carbon': 'Baseline · Grid Only (1-Pass)',
+  'qwen2.5-vl-7b-zeroshot-3pass': 'Qwen 2.5 7B · Base (Zero-Shot)',
+  'qwen2.5-vl-7b-ego-lora-3pass': 'Qwen 2.5 7B · Fine-Tuned (LoRA)',
+};
+
+/**
+ * Map internal run_name slug to a clean human-readable display label while preserving raw IDs on hover/export.
+ */
+export function formatRunDisplayName(runName: string, modelName = ''): string {
+  const key = (runName || '').trim();
+  const mapped = RUN_DISPLAY_NAME_MAP[key];
+  if (mapped) {
+    return mapped;
+  }
+
+  const eqfpsMatch = key.match(/^eqfps-(1x1|2x6)-(\d+(?:\.\d+)?fps)-3pass-(.+)$/i);
+  if (eqfpsMatch) {
+    const modeTag = eqfpsMatch[1].toLowerCase() === '1x1' ? 'Raw 1×1' : 'Grid 2×6';
+    const fpsTag = eqfpsMatch[2].toLowerCase();
+    const modelTag = formatModelShortName(modelName || eqfpsMatch[3]);
+    return `${modelTag} · ${modeTag} (${fpsTag})`;
+  }
+
+  return key;
+}
+
+/**
  * Format paradigm identifier into structured UI badge metadata.
  */
 export function getParadigmBadgeSpec(paradigm: string): ParadigmBadgeSpec {
@@ -238,15 +296,20 @@ export function extractContactSheetSpec(
   runName = ''
 ): ContactSheetDisplaySpec {
   if (!telemetry.used_contact_sheet) {
-    const rawCombined = `${telemetry.granularity_mode ?? ''} ${runName}`.toLowerCase();
+    const rawCombined = `${telemetry.contact_sheet_grid ?? ''} ${telemetry.granularity_mode ?? ''} ${runName}`.toLowerCase();
     const frameFpsMatch = rawCombined.match(/(?:^|[^0-9])(\d+(?:\.\d+)?)\s*fps\b/i);
     const fpsTag = frameFpsMatch ? `${Number(frameFpsMatch[1])}fps` : null;
+    const isOneByOne = /\b1\s*[x×]\s*1\b/i.test(rawCombined);
     return {
       usedContactSheet: false,
-      gridTag: null,
+      gridTag: isOneByOne ? '1x1' : null,
       fpsTag,
-      compactBadge: fpsTag ? `Frames · ${fpsTag}` : 'Frames',
-      detailLabel: fpsTag ? `Single Frames (${fpsTag})` : 'Single Frames',
+      compactBadge: fpsTag
+        ? `${isOneByOne ? 'Raw 1×1' : 'Frames'} · ${fpsTag}`
+        : 'Frames',
+      detailLabel: fpsTag
+        ? `${isOneByOne ? 'Raw 1×1 Frames' : 'Single Frames'} (${fpsTag})`
+        : 'Single Frames',
     };
   }
 

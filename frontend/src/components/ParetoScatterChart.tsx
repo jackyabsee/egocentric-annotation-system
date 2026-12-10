@@ -1,5 +1,9 @@
 import { memo, useMemo, useState } from 'react';
 import type { PairwiseRunEvaluation } from '../types/annotation-schema';
+import {
+  formatModelShortName,
+  formatRunDisplayName,
+} from '../utils/model-telemetry';
 
 export type ScatterXAxisMode = 'auto' | 'cost' | 'images';
 export type ScatterYAxisMetric =
@@ -262,7 +266,10 @@ function ParetoScatterChartComponent({ entries }: ParetoScatterChartProps) {
                   fill="#cfe0f7"
                   fontSize={9.5}
                 >
-                  {entry.candidate_run_name}
+                  {formatRunDisplayName(
+                    entry.candidate_run_name,
+                    entry.telemetry.model_name
+                  )}
                 </text>
               </g>
             );
@@ -271,10 +278,15 @@ function ParetoScatterChartComponent({ entries }: ParetoScatterChartProps) {
 
         {hoveredPoint && (
           <div className="pareto-tooltip">
-            <strong>
-              {hoveredPoint.entry.clip_id} · {hoveredPoint.entry.candidate_run_name}
+            <strong title={hoveredPoint.entry.candidate_run_name}>
+              {hoveredPoint.entry.clip_id} ·{' '}
+              {formatRunDisplayName(
+                hoveredPoint.entry.candidate_run_name,
+                hoveredPoint.entry.telemetry.model_name
+              )}
             </strong>{' '}
-            ({hoveredPoint.entry.telemetry.model_name} · {hoveredPoint.entry.telemetry.paradigm}) · Score:{' '}
+            ({formatModelShortName(hoveredPoint.entry.telemetry.model_name)} ·{' '}
+            {hoveredPoint.entry.telemetry.paradigm}) · Score:{' '}
             <strong>{hoveredPoint.yRaw.toFixed(1)}</strong> · Images:{' '}
             {hoveredPoint.entry.telemetry.image_input_count} · Cost: $
             {hoveredPoint.hourlyCost.toFixed(3)}/hr

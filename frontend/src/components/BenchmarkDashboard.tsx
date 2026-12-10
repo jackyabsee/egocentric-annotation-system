@@ -13,6 +13,8 @@ import type {
 } from '../types/annotation-schema';
 import {
   extractContactSheetSpec,
+  formatModelShortName,
+  formatRunDisplayName,
   getParadigmBadgeSpec,
   resolveModelInfo,
   resolveRunCostSummary,
@@ -206,9 +208,14 @@ function BenchmarkDashboardComponent({
                 onChange={(e) => bench.setReferenceRunId(e.target.value)}
               >
                 {clip.runs.map((r) => (
-                  <option key={r.run_id} value={r.run_id}>
+                  <option
+                    key={r.run_id}
+                    value={r.run_id}
+                    title={`${r.run_name} (${r.telemetry.model_name})`}
+                  >
                     {r.is_ground_truth ? '★ ' : ''}
-                    {r.run_name} ({r.telemetry.model_name})
+                    {formatRunDisplayName(r.run_name, r.telemetry.model_name)} (
+                    {formatModelShortName(r.telemetry.model_name)})
                   </option>
                 ))}
               </select>
@@ -463,14 +470,20 @@ function BenchmarkDashboardComponent({
                               onClick={() =>
                                 onInspectClipAndRun(row.clip_id, row.candidate_run_id)
                               }
-                              title={`Open ${row.candidate_run_name} in Review Workbench`}
+                              title={`Open ${row.candidate_run_name} (${row.telemetry.model_name}) in Review Workbench`}
                             >
                               {row.is_pareto_optimal ? '★ ' : ''}
-                              {row.candidate_run_name}
+                              {formatRunDisplayName(
+                                row.candidate_run_name,
+                                row.telemetry.model_name
+                              )}
                             </button>
                             <div className="run-sub-badges">
-                              <span className={`level-pill ${paradigmSpec.toneClass}`}>
-                                {row.telemetry.paradigm}
+                              <span
+                                className={`level-pill ${paradigmSpec.toneClass}`}
+                                title={row.telemetry.paradigm}
+                              >
+                                {paradigmSpec.shortLabel}
                               </span>
                               <small className="muted">
                                 {row.telemetry.image_input_count} imgs
@@ -482,13 +495,13 @@ function BenchmarkDashboardComponent({
                               className="level-pill model-pill"
                               title={
                                 modelInfo
-                                  ? `${modelInfo.displayName} (${modelInfo.tierLabel}) · ${
+                                  ? `${row.telemetry.model_name} (${modelInfo.tierLabel}) · ${
                                       costSummary.rateNote ?? ''
                                     }`
                                   : row.telemetry.model_name
                               }
                             >
-                              {row.telemetry.model_name}
+                              {formatModelShortName(row.telemetry.model_name)}
                             </span>{' '}
                             {sheetSpec.usedContactSheet ? (
                               <>
@@ -604,8 +617,12 @@ function BenchmarkDashboardComponent({
                       onChange={(e) => setSelectedSceneRunId(e.target.value)}
                     >
                       {sceneReport.run_summaries.map((rs) => (
-                        <option key={rs.candidate_run_id} value={rs.candidate_run_id}>
-                          {rs.candidate_run_name} (Consistency{' '}
+                        <option
+                          key={rs.candidate_run_id}
+                          value={rs.candidate_run_id}
+                          title={`${rs.candidate_run_name} (${rs.model_name})`}
+                        >
+                          {formatRunDisplayName(rs.candidate_run_name, rs.model_name)} (Consistency{' '}
                           {rs.generalization_consistency_score.toFixed(1)})
                         </option>
                       ))}
@@ -644,15 +661,21 @@ function BenchmarkDashboardComponent({
                               type="button"
                               className="row-select"
                               onClick={() => setSelectedSceneRunId(rs.candidate_run_id)}
+                              title={`${rs.candidate_run_name} (${rs.model_name})`}
                             >
-                              {rs.candidate_run_name}
+                              {formatRunDisplayName(rs.candidate_run_name, rs.model_name)}
                             </button>
                           </td>
                           <td>
-                            <span className={`level-pill ${pSpec.toneClass}`}>
-                              {rs.paradigm}
+                            <span
+                              className={`level-pill ${pSpec.toneClass}`}
+                              title={rs.paradigm}
+                            >
+                              {pSpec.shortLabel}
                             </span>{' '}
-                            <span className="level-pill model-pill">{rs.model_name}</span>{' '}
+                            <span className="level-pill model-pill" title={rs.model_name}>
+                              {formatModelShortName(rs.model_name)}
+                            </span>{' '}
                             <span
                               className={`level-pill ${
                                 rs.tactile_mode === 'filtered' ? 'action' : ''
@@ -680,7 +703,13 @@ function BenchmarkDashboardComponent({
               {activeSceneRun && activeSceneRun.scene_slices.length > 0 && (
                 <div className="scene-slice-breakdown">
                   <h3>
-                    Per-Scene Breakdown: <code>{activeSceneRun.candidate_run_name}</code>
+                    Per-Scene Breakdown:{' '}
+                    <span title={activeSceneRun.candidate_run_name}>
+                      {formatRunDisplayName(
+                        activeSceneRun.candidate_run_name,
+                        activeSceneRun.model_name
+                      )}
+                    </span>
                   </h3>
                   <div className="table-wrap">
                     <table>

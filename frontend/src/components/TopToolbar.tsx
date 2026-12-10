@@ -13,6 +13,8 @@ import type {
 } from '../types/annotation-schema';
 import {
   extractContactSheetSpec,
+  formatModelShortName,
+  formatRunDisplayName,
   getParadigmBadgeSpec,
   resolveModelInfo,
   resolveRunCostSummary,
@@ -148,14 +150,27 @@ function TopToolbarComponent({
                     runItem.telemetry,
                     runItem.run_name
                   );
-                  const sheetSuffix = sh.usedContactSheet
-                    ? ` · ${sh.compactBadge}`
-                    : '';
+                  const displayName = formatRunDisplayName(
+                    runItem.run_name,
+                    runItem.telemetry.model_name
+                  );
+                  const shortModel = formatModelShortName(runItem.telemetry.model_name);
+                  const needsModelNote =
+                    runItem.run_name.startsWith('ours-') ||
+                    runItem.run_name.startsWith('baseline-');
+                  const detailParts = [
+                    needsModelNote ? shortModel : null,
+                    sh.usedContactSheet ? sh.compactBadge : sh.fpsTag ? `Raw ${sh.fpsTag}` : null,
+                  ].filter(Boolean);
                   return (
-                    <option key={runItem.run_id} value={runItem.run_id}>
+                    <option
+                      key={runItem.run_id}
+                      value={runItem.run_id}
+                      title={`${runItem.run_name} (${runItem.telemetry.model_name})`}
+                    >
                       {runItem.is_ground_truth ? '★ ' : ''}
-                      {runItem.run_name} ({runItem.telemetry.model_name}
-                      {sheetSuffix})
+                      {displayName}
+                      {detailParts.length > 0 ? ` · ${detailParts.join(' · ')}` : ''}
                     </option>
                   );
                 })}
@@ -242,16 +257,14 @@ function TopToolbarComponent({
             className="telemetry-chip"
             title={
               activeModelInfo
-                ? `${activeModelInfo.displayName} (${activeModelInfo.tierLabel}) · ${
+                ? `${activeRun.telemetry.model_name} · ${activeModelInfo.tierLabel} · ${
                     activeCostSummary.rateNote ?? ''
                   }`
                 : activeRun.telemetry.model_name
             }
           >
             <strong>Model:</strong>{' '}
-            {activeModelInfo ? `${activeModelInfo.displayName} (` : ''}
-            <code>{activeRun.telemetry.model_name}</code>
-            {activeModelInfo ? ')' : ''}
+            {formatModelShortName(activeRun.telemetry.model_name)}
           </span>
           <span className="telemetry-chip">
             <strong>Resolution:</strong> {activeRun.telemetry.resolution_tier}
